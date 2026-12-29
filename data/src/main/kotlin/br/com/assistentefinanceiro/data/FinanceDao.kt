@@ -1,0 +1,95 @@
+package br.com.assistentefinanceiro.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+
+/** Tudo lido numa só transação, para a tela nunca ver metade de uma gravação. */
+data class Snapshot(
+    val accounts: List<AccountEntity>,
+    val cards: List<CardEntity>,
+    val categories: List<CategoryEntity>,
+    val entries: List<EntryEntity>,
+    val splits: List<SplitEntity>,
+    val history: List<HistoryEntity>,
+)
+
+@Dao
+abstract class FinanceDao {
+    @Query("SELECT * FROM account ORDER BY id") abstract suspend fun accounts(): List<AccountEntity>
+    @Query("SELECT * FROM card ORDER BY id") abstract suspend fun cards(): List<CardEntity>
+    @Query("SELECT * FROM category ORDER BY id") abstract suspend fun categories(): List<CategoryEntity>
+    @Query("SELECT * FROM entry ORDER BY id") abstract suspend fun entries(): List<EntryEntity>
+    @Query("SELECT * FROM split ORDER BY id") abstract suspend fun splits(): List<SplitEntity>
+    @Query("SELECT * FROM history ORDER BY id") abstract suspend fun history(): List<HistoryEntity>
+
+    @Query("SELECT * FROM history WHERE entryId = :entryId ORDER BY id")
+    abstract suspend fun historyOf(entryId: Long): List<HistoryEntity>
+
+    @Upsert abstract suspend fun upsert(account: AccountEntity): Long
+    @Upsert abstract suspend fun upsert(card: CardEntity): Long
+    @Upsert abstract suspend fun upsert(category: CategoryEntity): Long
+    @Upsert abstract suspend fun upsert(entry: EntryEntity): Long
+
+    @Insert abstract suspend fun insertAccounts(items: List<AccountEntity>)
+    @Insert abstract suspend fun insertCards(items: List<CardEntity>)
+    @Insert abstract suspend fun insertCategories(items: List<CategoryEntity>)
+    @Insert abstract suspend fun insertEntries(items: List<EntryEntity>)
+    @Insert abstract suspend fun insertSplits(items: List<SplitEntity>)
+    @Insert abstract suspend fun insertHistory(items: List<HistoryEntity>)
+
+    @Query("SELECT COUNT(*) FROM entry WHERE accountId = :id OR toAccountId = :id")
+    abstract suspend fun entriesOfAccount(id: Long): Int
+
+    @Query("SELECT COUNT(*) FROM entry WHERE cardId = :id")
+    abstract suspend fun entriesOfCard(id: Long): Int
+
+    @Query("DELETE FROM account WHERE id = :id") abstract suspend fun deleteAccount(id: Long)
+    @Query("DELETE FROM card WHERE id = :id") abstract suspend fun deleteCard(id: Long)
+    @Query("DELETE FROM category WHERE id = :id") abstract suspend fun deleteCategory(id: Long)
+    @Query("DELETE FROM entry WHERE id = :id") abstract suspend fun deleteEntry(id: Long)
+    @Query("DELETE FROM split WHERE entryId = :entryId") abstract suspend fun deleteSplits(entryId: Long)
+
+    @Query("DELETE FROM account") abstract suspend fun clearAccounts()
+    @Query("DELETE FROM card") abstract suspend fun clearCards()
+    @Query("DELETE FROM category") abstract suspend fun clearCategories()
+    @Query("DELETE FROM entry") abstract suspend fun clearEntries()
+
+    @Transaction
+    open suspend fun snapshot() = Snapshot(accounts(), cards(), categories(), entries(), splits(), history())
+
+    /** Grava o lançamento, troca as divisões e anota o histórico, tudo ou nada. */
+    @Transaction
+    open suspend fun saveEntry(entry: EntryEntity, splits: List<SplitEntity>, changes: List<HistoryEntity>): Long {
+        val id = if (entry.id == 0L) upsert(entry) else entry.id.also { upsert(entry) }
+        deleteSplits(id)
+        insertSplits(splits.map { it.copy(entryId = id) })
+        insertHistory(changes)
+        return id
+    }
+
+    @Transaction
+    open suspend fun deleteAccountIfUnused(id: Long): Boolean =
+        (entriesOfAccount(id) == 0).also { unused -> if (unused) deleteAccount(id) }
+
+    @Transaction
+    open suspend fun deleteCardIfUnused(id: Long): Boolean =
+        (entriesOfCard(id) == 0).also { unused -> if (unused) deleteCard(id) }
+
+    @Transaction
+    open suspend fun replaceAll(data: Snapshot) {
+        // A ordem respeita as chaves estrangeiras; divisões e histórico saem junto com o lançamento.
+        clearEntries()
+        clearAccounts()
+        clearCards()
+        clearCategories()
+        insertAccounts(data.accounts)
+        insertCards(data.cards)
+        insertCategories(data.categories)
+        insertEntries(data.entries)
+        insertSplits(data.splits)
+        insertHistory(data.history)
+    }
+}

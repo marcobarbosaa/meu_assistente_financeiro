@@ -1,6 +1,6 @@
 # Roadmap
 
-Status em 29/12/2026: plano e proposta visual aprovados; fase 0 concluída.
+Status em 29/12/2026: plano e proposta visual aprovados; fases 0 e 1 concluídas.
 
 Cada fase termina com APK instalável, testes passando, revisão independente e
 documentos atualizados. A seguinte só começa depois disso.
@@ -8,7 +8,7 @@ documentos atualizados. A seguinte só começa depois disso.
 - [x] **0. Fundação**: ferramentas Android em `D:\Dev\Ferramentas`, `git init`,
   projeto com três módulos, tema claro/escuro, tipo `Money`, banco cifrado,
   manifest sem `INTERNET`.
-- [ ] **1. Núcleo manual**: contas, cartões, categorias, transações (cadastro,
+- [x] **1. Núcleo manual**: contas, cartões, categorias, transações (cadastro,
   edição, busca, filtros, divisão), Início com saldo e receitas/despesas do mês,
   backup e restauração, bloqueio por biometria e `FLAG_SECURE`.
 - [ ] **2. Captura automática**: listener, filtro e descarte, coletor de
@@ -31,7 +31,6 @@ documentos atualizados. A seguinte só começa depois disso.
 
 ## Pendências suas
 
-- [ ] Autorizar o download da fonte Manrope (hoje o app usa a do sistema).
 - [ ] Informar modelo e versão do Android do aparelho (`minSdk` atual: 29).
 - [ ] Confirmar se `Prompt Base.txt` está completo (termina na seção 30).
 - [ ] Na fase 2: amostras de notificações reais (o coletor do app ajuda).

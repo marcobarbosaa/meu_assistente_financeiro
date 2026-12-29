@@ -42,6 +42,13 @@ class MoneyTest {
     }
 
     @Test
+    fun `refuses amounts above the ceiling`() {
+        assertEquals(Money(100_000_000_000), Money.parseBrl("1.000.000.000,00"))
+        assertEquals(null, Money.parseBrl("1.000.000.000,01"))
+        assertEquals(null, Money.parseBrl("-90000000000000000"))
+    }
+
+    @Test
     fun `parses Brazilian amounts`() {
         assertEquals(Money(128_430), Money.parseBrl("R$ 1.284,30"))
         assertEquals(Money(128_430), Money.parseBrl("1284,30"))

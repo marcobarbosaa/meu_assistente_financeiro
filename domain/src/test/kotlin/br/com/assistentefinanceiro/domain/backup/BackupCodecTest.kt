@@ -1,0 +1,84 @@
+package br.com.assistentefinanceiro.domain.backup
+
+import br.com.assistentefinanceiro.domain.expense
+import br.com.assistentefinanceiro.domain.ledger
+import br.com.assistentefinanceiro.domain.model.HistoryEntry
+import br.com.assistentefinanceiro.domain.model.Split
+import br.com.assistentefinanceiro.domain.money.Money
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+
+class BackupCodecTest {
+    private val password = "senha correta".toCharArray()
+    private val split = expense(id = 1, categoryId = null, description = "Drogaria Segredo")
+        .copy(splits = listOf(Split(1, Money(400)), Split(null, Money(600))), notes = "nota")
+    private val data = BackupData(ledger(split), listOf(HistoryEntry(1, 1_000L, "Valor", "a", "b")))
+
+    // Poucas iterações só para o teste não demorar; o formato grava o número usado.
+    private val codec = BackupCodec(iterations = 1_000)
+
+    @Test
+    fun `restores exactly what was saved`() {
+        assertEquals(data, codec.decrypt(codec.encrypt(data, password), password))
+    }
+
+    @Test
+    fun `file does not contain readable data and differs every time`() {
+        val first = codec.encrypt(data, password)
+        val second = codec.encrypt(data, password)
+
+        assertFalse(String(first, Charsets.ISO_8859_1).contains("Drogaria"))
+        assertFalse(first.contentEquals(second))
+    }
+
+    private fun problem(bytes: ByteArray, key: CharArray = password) =
+        assertThrows(BackupException::class.java) { codec.decrypt(bytes, key) }.problem
+
+    @Test
+    fun `wrong password and damaged content are refused`() {
+        val file = codec.encrypt(data, password)
+
+        assertEquals(BackupProblem.PASSWORD_OR_DAMAGED, problem(file, "outra".toCharArray()))
+        assertEquals(BackupProblem.PASSWORD_OR_DAMAGED, problem(file.copyOf().also { it[it.lastIndex]++ }))
+        assertEquals(BackupProblem.PASSWORD_OR_DAMAGED, problem(file.copyOf(file.size - 5)))
+        assertEquals(BackupProblem.NOT_A_BACKUP, problem("qualquer coisa".toByteArray()))
+        assertEquals(BackupProblem.NOT_A_BACKUP, problem(ByteArray(0)))
+    }
+
+    @Test
+    fun `a newer format is reported as such`() {
+        val file = codec.encrypt(data, password).also { it[4] = 99 }
+
+        assertEquals(BackupProblem.NEWER_VERSION, problem(file))
+    }
+
+    @Test
+    fun `an absurd iteration count is refused without hanging`() {
+        val file = codec.encrypt(data, password).also { for (i in 5..8) it[i] = 0x7f }
+
+        assertEquals(BackupProblem.PASSWORD_OR_DAMAGED, problem(file))
+    }
+
+    @Test
+    fun `inconsistent content is refused`() {
+        val orphan = BackupData(ledger(expense(id = 1, accountId = 99)), emptyList())
+        val twice = BackupData(ledger(expense(id = 1), expense(id = 1)), emptyList())
+
+        assertEquals(BackupProblem.INVALID_CONTENT, problem(codec.encrypt(orphan, password)))
+        assertEquals(BackupProblem.INVALID_CONTENT, problem(codec.encrypt(twice, password)))
+    }
+
+    @Test
+    fun `values that would overflow the sums are refused`() {
+        val huge = Money(9_000_000_000_000_000_000)
+        val base = ledger()
+        val account = BackupData(base.copy(accounts = base.accounts.map { it.copy(openingBalance = huge) }), emptyList())
+        val card = BackupData(base.copy(cards = base.cards.map { it.copy(limit = huge) }), emptyList())
+        val entry = BackupData(ledger(expense(id = 1, cents = huge.cents)), emptyList())
+
+        for (bad in listOf(account, card, entry)) {
+            assertEquals(BackupProblem.INVALID_CONTENT, problem(codec.encrypt(bad, password)))
+        }    }
+}

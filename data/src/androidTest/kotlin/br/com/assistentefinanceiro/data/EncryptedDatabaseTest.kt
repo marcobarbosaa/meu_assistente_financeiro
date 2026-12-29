@@ -35,14 +35,14 @@ class EncryptedDatabaseTest {
 
     private fun writeOneAccount() = runBlocking {
         val db = openDatabase(context, name)
-        db.accounts().insert(AccountEntity(institution = "inter", name = "Conta", openingBalanceCents = 12_345))
+        db.finance().upsert(AccountEntity(institution = "inter", name = "Conta", openingBalanceCents = 12_345))
         db.close()
     }
 
     private fun readAccounts() = runBlocking {
         val db = openDatabase(context, name)
         try {
-            db.accounts().all()
+            db.finance().accounts()
         } finally {
             db.close()
         }
@@ -131,7 +131,7 @@ class EncryptedDatabaseTest {
         runBlocking {
             val db = openDatabase(context, name)
             repeat(400) {
-                db.accounts().insert(AccountEntity(institution = "inter", name = "x".repeat(200), openingBalanceCents = 1))
+                db.finance().upsert(AccountEntity(institution = "inter", name = "x".repeat(200), openingBalanceCents = 1))
             }
             db.close()
         }

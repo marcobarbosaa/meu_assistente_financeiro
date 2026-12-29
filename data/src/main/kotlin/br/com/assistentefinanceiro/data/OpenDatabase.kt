@@ -15,5 +15,6 @@ fun openDatabase(context: Context, name: String = "assistant.db"): AppDatabase {
     val passphrase = DatabaseKeyStore(context, name).getOrCreate(exists)
     return Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
         .openHelperFactory(SupportOpenHelperFactory(passphrase))
+        .addCallback(SeedCategories)
         .build()
 }

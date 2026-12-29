@@ -1,31 +1,32 @@
 package br.com.assistentefinanceiro.data
 
-import androidx.room.Dao
 import androidx.room.Database
-import androidx.room.Entity
-import androidx.room.Insert
-import androidx.room.PrimaryKey
-import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Entity(tableName = "account")
-data class AccountEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val institution: String,
-    val name: String,
-    val openingBalanceCents: Long,
+@Database(
+    entities = [
+        AccountEntity::class,
+        CardEntity::class,
+        CategoryEntity::class,
+        EntryEntity::class,
+        SplitEntity::class,
+        HistoryEntity::class,
+    ],
+    version = 1,
 )
-
-@Dao
-interface AccountDao {
-    @Insert
-    suspend fun insert(account: AccountEntity): Long
-
-    @Query("SELECT * FROM account ORDER BY id")
-    suspend fun all(): List<AccountEntity>
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun finance(): FinanceDao
 }
 
-@Database(entities = [AccountEntity::class], version = 1)
-abstract class AppDatabase : RoomDatabase() {
-    abstract fun accounts(): AccountDao
+private val InitialCategories = listOf(
+    "Alimentação", "Transporte", "Combustível", "Lazer", "Entretenimento", "Saúde", "Educação",
+    "Moradia", "Supermercado", "Tecnologia", "Compras", "Assinaturas", "Investimentos", "Outros",
+)
+
+/** Só na criação do banco: categorias apagadas pelo usuário não voltam. */
+internal object SeedCategories : RoomDatabase.Callback() {
+    override fun onCreate(db: SupportSQLiteDatabase) {
+        InitialCategories.forEach { db.execSQL("INSERT INTO category (name) VALUES (?)", arrayOf(it)) }
+    }
 }

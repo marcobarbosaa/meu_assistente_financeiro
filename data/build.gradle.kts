@@ -22,7 +22,7 @@ ksp {
 }
 
 dependencies {
-    implementation(project(":domain"))
+    api(project(":domain"))
     api(libs.room.runtime)
     implementation(libs.sqlite)
     implementation(libs.sqlcipher)

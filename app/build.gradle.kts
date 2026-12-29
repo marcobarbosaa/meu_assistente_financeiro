@@ -31,7 +31,24 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
+    implementation(libs.lifecycle.runtime.compose)
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test)
+    debugImplementation(libs.compose.ui.test.manifest)
+}
+
+// Os testes de aparelho apagam os dados do app e o desinstalam: só no emulador.
+val targetSerial = providers.environmentVariable("ANDROID_SERIAL")
+tasks.configureEach {
+    if (name.startsWith("connected") && name.endsWith("AndroidTest")) {
+        doFirst {
+            require(targetSerial.orNull?.startsWith("emulator-") == true) {
+                "Defina ANDROID_SERIAL com um emulador: estes testes apagam os dados do app."
+            }
+        }
+    }
 }

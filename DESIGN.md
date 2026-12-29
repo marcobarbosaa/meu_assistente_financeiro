@@ -41,7 +41,7 @@ metas. O app mostra de onde o número vem em vez de só afirmá-lo.
 - Cor nunca é o único sinal: acompanha texto, sinal ou padrão.
 
 ## Tipografia
-Manrope (OFL), embutida no APK, uma família. Enquanto o download não for autorizado, o app usa a fonte do sistema. Valores sempre com algarismos
+Manrope (OFL), embutida no APK, uma família; a licença vai em `assets/licenses`. Valores sempre com algarismos
 tabulares (`tnum`), alinhados à direita.
 
 | Estilo | sp | peso |
@@ -70,7 +70,7 @@ origem do registro, ações. Sem ícone decorativo acima de título.
 - **Linha de transação**: estabelecimento, categoria e origem, valor. Sem card.
 - **Fila de revisão**: única área com superfície própria, porque pede ação.
 - **Navegação inferior**: Início, Transações, Planejamento, Análises, Ajustes
-  ("Ajustes" no lugar de "Configurações"). Barra própria: cada item tem a largura do rótulo e a ampliação de fonte é limitada a 115% só nela, para nada ser cortado em 320 dp.
+  ("Ajustes" no lugar de "Configurações"). Barra própria: cada item tem a largura do rótulo e a ampliação de fonte é limitada só nela (115%; 100% abaixo de 360 dp de largura), para os rótulos não serem cortados nem se encostarem.
 
 ## Estado da informação
 | Estado | Marca |

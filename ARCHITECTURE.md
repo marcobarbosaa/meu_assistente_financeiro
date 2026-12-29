@@ -104,6 +104,10 @@ senha é aberto em memória e a senha não é salva.
   ou ilegível com banco existente gera erro; nada é recriado. O SQLCipher não
   apaga arquivo cifrado corrompido (há teste que trava isso).
 - Bloqueio por biometria/credencial do aparelho; `FLAG_SECURE` configurável.
+  Sair do app sempre bloqueia, inclusive para o seletor de arquivos.
+- Valores têm teto de R$ 1 bilhão na entrada e no backup, para as somas não
+  estourarem.
+- Testes de aparelho apagam os dados: o Gradle só os roda em emulador.
 - `allowBackup=false`. Nenhum dado financeiro em log.
 - Notificações do app sem valores na tela bloqueada.
 - Sem número completo de cartão, CVV ou senha.

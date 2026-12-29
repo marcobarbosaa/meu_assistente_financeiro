@@ -23,13 +23,17 @@ Requisitos: `Prompt Base.txt`, `Orquestração.txt`. Ver `ARCHITECTURE.md`,
 - Sem acessibilidade para ler telas, API bancária privada ou engenharia reversa.
 
 ## Convenções
-Código e identificadores em inglês; interface em pt-BR; textos em
-`strings.xml`. Compose sem lógica financeira.
+Código e identificadores em inglês; interface em pt-BR. O app é de um só
+idioma: textos ficam junto da tela que os usa, e `strings.xml` guarda só o que
+o sistema lê. Compose sem lógica financeira.
 
 ## Validação
 ```powershell
-. .\scripts\env.ps1; .\gradlew.bat test lint assembleDebug connectedDebugAndroidTest
+. .\scripts\env.ps1; $env:ANDROID_SERIAL='emulator-5554'; .\gradlew.bat test lint assembleDebug connectedDebugAndroidTest
 ```
+
+`connectedDebugAndroidTest` desinstala o app testado e apaga os dados dele: rode
+só no emulador, nunca com o aparelho de uso como destino.
 
 Teste antes do código em `domain`. Antes de concluir tarefa: testes, lint e build.
 Antes de concluir tela: emulador, captura e comparação com `DESIGN.md`.
