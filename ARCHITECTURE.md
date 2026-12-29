@@ -1,0 +1,139 @@
+# Arquitetura
+
+Status: **aprovada** em 29/12/2026. Fontes de requisitos: `Prompt Base.txt` e `Orquestração.txt`.
+
+## 1. Abordagens consideradas
+
+| Abordagem | Ganho | Custo |
+|---|---|---|
+| A. Módulo único, separado por pacotes | Build simples e rápido | Nada impede a regra financeira de depender da UI ou do Android |
+| **B. Três módulos: `domain`, `data`, `app` (escolhida)** | Regras e parsers em Kotlin puro, testáveis sem emulador; fronteiras garantidas pelo build | Algum mapeamento entre camadas |
+| C. Um módulo por funcionalidade | Isolamento máximo | Excesso de configuração para um app de um usuário |
+
+## 2. Módulos
+
+```
+domain/   Kotlin puro (JVM). Dinheiro, modelos, parsers, conciliação,
+          categorização, cálculos, projeções, simuladores. Sem android.*
+data/     Room + SQLCipher, repositórios, backup/restauração.
+app/      Compose, navegação, NotificationListenerService, ACTION_SEND,
+          OCR, câmera, widget, lembretes (WorkManager/AlarmManager).
+```
+
+Dependências: `app → data → domain`. Novas instituições entram implementando
+`NotificationParser` e/ou `StatementImporter` e registrando no catálogo.
+
+## 3. Stack
+
+Kotlin, Jetpack Compose, coroutines/Flow, Room sobre SQLCipher, WorkManager,
+CameraX, ML Kit (texto e código de barras, modelos embutidos), PdfBox-Android,
+leitor XLSX próprio (zip + XML, evita Apache POI). Injeção de dependências manual
+no início; Hilt só se o grafo justificar. Versões fixadas em
+`gradle/libs.versions.toml`. Ferramentas em `D:\Dev\Ferramentas`, preparadas por
+`scripts/setup-toolchain.ps1`; `scripts/env.ps1` ajusta só o processo atual.
+
+`minSdk 29` (a confirmar com o seu aparelho); `targetSdk 37`, `compileSdk 37.2`.
+
+## 4. Modelo de dados
+
+Princípio: **evidência separada de movimentação**.
+
+- `source_record`: o que chegou (notificação, linha de extrato, comprovante, OCR,
+  manual), com origem, lote, instituição, campos interpretados e confiança.
+- `transaction`: a movimentação canônica, ligada a uma ou mais evidências.
+- `transaction_split`, `transaction_history`: divisão por categoria e auditoria.
+- `account`, `card`, `invoice`, `installment_plan`.
+- `bill` (boleto/conta), `commitment`, `recurrence`, `subscription`.
+- `budget`, `goal`, `goal_contribution`, `receivable`, `investment`.
+- `category`, `category_rule`, `import_batch`.
+
+Desfazer uma importação remove as evidências do lote; a movimentação só é
+apagada se ficar sem nenhuma evidência.
+
+Dinheiro: `Long` em centavos, nunca `Double`/`Float`. Datas: `receivedAt`
+(instante) separado de `effectiveDate` (data local, `America/Sao_Paulo`).
+
+## 5. Ingestão
+
+```
+fonte → filtro de origem → descarte sensível → parser → evidência
+      → conciliação → movimentação | fila de revisão
+```
+
+### Notificações
+1. Pacote fora da lista (`br.com.intermedium`, `com.nu.production`,
+   `com.picpay`) ou instituição desativada: ignorado sem ler o conteúdo.
+2. Código de autenticação, senha, token, segurança ou propaganda: descartado,
+   nada é gravado.
+3. Só o que foi reconhecido como movimentação é persistido, com o texto
+   higienizado. Formato desconhecido com valor monetário vai para revisão.
+
+Os identificadores foram conferidos na Play Store. Em `Prompt Base.txt`,
+`com.picpay` está escrito com um `а` cirílico; copiar aquele texto para o código
+faria o filtro nunca casar.
+
+### Importação
+CSV e OFX primeiro; XLSX e PDF depois. Sempre com prévia e confirmação. PDF com
+senha é aberto em memória e a senha não é salva.
+
+## 6. Conciliação e regras financeiras
+
+- Correspondência por identificador (FITID, ID do Pix) é automática.
+- Sem identificador: instituição, valor exato, janela de datas, tipo e
+  similaridade do estabelecimento. Acima do limiar, liga; faixa intermediária,
+  pede confirmação; abaixo, cria nova.
+- Transferência entre contas próprias não é receita nem despesa.
+- Compra no crédito é despesa na data da compra; pagar a fatura é transferência.
+- Boleto aberto no banco não é pago. Exige evidência.
+- Saldo livre = saldo registrado das contas líquidas − faturas do horizonte −
+  contas e boletos pendentes − parcelas fora de fatura − reservas de metas
+  (+ recebimentos previstos, se ativado).
+  **Decisão minha, pode mudar:** recebimentos previstos começam desativados,
+  para o número nunca depender de dinheiro que não entrou.
+- Limite diário = saldo livre ÷ dias até a data escolhida (nunca negativo).
+- Todo valor carrega um estado: confirmado, estimado, incompleto ou
+  desatualizado. Total que inclui estimativa é estimativa.
+
+## 7. Segurança e privacidade
+
+- **Sem permissão `INTERNET`.** Removida também do manifest mesclado
+  (`tools:node="remove"`), porque o ML Kit envia métricas de uso ao Google
+  ([termos](https://developers.google.com/ml-kit/terms)). Validar no APK final
+  com `aapt dump permissions` e testar o OCR nessa condição.
+- Banco cifrado (SQLCipher), chave protegida pelo Android Keystore. Chave perdida
+  ou ilegível com banco existente gera erro; nada é recriado. O SQLCipher não
+  apaga arquivo cifrado corrompido (há teste que trava isso).
+- Bloqueio por biometria/credencial do aparelho; `FLAG_SECURE` configurável.
+- `allowBackup=false`. Nenhum dado financeiro em log.
+- Notificações do app sem valores na tela bloqueada.
+- Sem número completo de cartão, CVV ou senha.
+- **Backup e restauração cifrados por senha, para arquivo escolhido por você.**
+  Não está no Prompt Base, mas sem servidor e sem backup do sistema, perder o
+  aparelho é perder tudo.
+
+## 8. Restrições do Android
+
+- A captura não é sincronização bancária: notificação perdida, desativada ou com
+  o serviço encerrado pelo fabricante não volta. O app mostrará a última captura
+  e avisará de falhas.
+- APK instalado fora de loja pode exigir "Permitir configurações restritas" para
+  liberar o acesso a notificações (Android 13+).
+- Verificação de desenvolvedor: instalação por `adb` não exige verificação
+  ([FAQ](https://developer.android.com/developer-verification/guides/faq)). A
+  mesma FAQ diz que instalação avulsa direta ainda não é afetada; a expansão
+  global está prevista para 2027.
+
+## 9. Testes
+
+- `domain`: testes unitários escritos antes do código, com casos de centavos,
+  virada de mês, fechamento de fatura, parcelas e duplicidades.
+- Parsers: fixtures de notificações e extratos **reais anonimizados**. Sem
+  amostra real, o parser é marcado como não validado.
+- `data`: testes de migração do Room.
+- `app`: testes de fluxo no emulador e auditoria visual por captura.
+
+## 10. Subagentes
+
+Após aprovação, o agente principal implementa o núcleo. Subagentes entram quando
+a tarefa for independente (ex.: um parser por instituição, em isolamento) e na
+revisão independente ao fim de cada fase. Nunca dois no mesmo arquivo.

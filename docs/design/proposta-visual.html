@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proposta visual (valores fictícios)</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a0d0e; color: #F4F6F5; font: 500 15px/1.4 Manrope, system-ui, sans-serif; padding: 24px; font-variant-numeric: tabular-nums; }
+  .note { max-width: 70ch; margin-bottom: 20px; color: #929DA3; }
+  .row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+  figcaption { margin-bottom: 8px; color: #929DA3; font-size: 13px; }
+
+  .phone { --bg:#101416; --sf:#191F22; --tx:#F4F6F5; --mu:#929DA3; --ac:#73E2AE; --fill:#176B63; --ng:#F07178; --at:#F2C46D; --ln:#2A3235;
+    width: 360px; height: 780px; background: var(--bg); color: var(--tx); display: flex; flex-direction: column; border: 1px solid #2A3235; border-radius: 24px; overflow: hidden; }
+  .phone.light { --bg:#F4F6F5; --sf:#FFFFFF; --tx:#101416; --mu:#53606A; --ac:#176B63; --ng:#B3261E; --at:#855400; --ln:#D5DCDA; }
+  main { flex: 1; overflow: hidden; padding: 20px 20px 0; }
+  header { display: flex; justify-content: space-between; align-items: baseline; }
+  h1 { font-size: 22px; font-weight: 700; }
+  h2 { font-size: 16px; font-weight: 700; margin: 24px 0 8px; display: flex; justify-content: space-between; }
+  h2 a, .link { color: var(--ac); font-size: 13px; font-weight: 700; }
+  small, .mu { color: var(--mu); font-size: 13px; }
+
+  .hero { margin-top: 20px; }
+  .hero b { display: block; font-size: 44px; line-height: 1.1; font-weight: 700; color: var(--ac); letter-spacing: -0.01em; }
+  .bar { display: flex; height: 12px; gap: 2px; margin: 16px 0 12px; }
+  .bar i { display: block; border-radius: 4px; background: var(--mu); }
+  .bar .b2 { opacity: .7; }
+  .bar .est { background: repeating-linear-gradient(45deg, var(--mu) 0 2px, transparent 2px 5px); }
+  .bar .free { background: var(--ac); }
+  dl { display: grid; grid-template-columns: 1fr auto; row-gap: 6px; }
+  dd { text-align: right; font-weight: 600; }
+  .total { border-top: 3px double var(--ln); padding-top: 8px; margin-top: 2px; font-weight: 700; color: var(--tx); }
+  .daily { margin-top: 12px; color: var(--mu); font-size: 13px; }
+  .daily strong { color: var(--tx); }
+
+  .item { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--ln); }
+  .item div:last-child { text-align: right; white-space: nowrap; font-weight: 700; }
+  .item small { display: block; font-weight: 500; }
+  .in { color: var(--ac); }
+  .warn { color: var(--at); }
+  .review { background: var(--sf); border-radius: 8px; padding: 12px; margin-top: 16px; }
+  .review .acts { display: flex; gap: 8px; margin-top: 12px; }
+  button { font: 700 13px Manrope, system-ui, sans-serif; height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--ln); background: transparent; color: var(--tx); }
+  button.p { background: var(--fill); border-color: var(--fill); color: #F4F6F5; }
+  button:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+  .search { margin-top: 16px; border: 1px solid var(--ln); border-radius: 8px; padding: 12px; color: var(--mu); }
+  .day { margin: 18px 0 0; font-size: 13px; color: var(--mu); display: flex; justify-content: space-between; }
+  .add { display: block; margin: 0 20px 12px auto; }
+
+  nav { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--ln); padding: 8px 0 12px; }
+  nav span { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--mu); }
+  nav span.on { color: var(--ac); font-weight: 700; }
+  nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+<p class="note">Proposta para aprovação. Todos os nomes e valores são fictícios e servem só para avaliar o layout.</p>
+
+<svg style="display:none">
+  <symbol id="home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M7 7h13M7 12h13M7 17h13M3.5 7h.01M3.5 12h.01M3.5 17h.01"/></symbol>
+  <symbol id="plan" viewBox="0 0 24 24"><path d="M5 5h14v15H5zM5 10h14M9 3v4M15 3v4"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/></symbol>
+  <symbol id="cog" viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h4M12 16h8M16 6v4M10 14v4"/></symbol>
+</svg>
+
+<div class="row">
+<figure>
+<figcaption>Início, escuro</figcaption>
+<div class="phone">
+  <main>
+    <header><h1>Dezembro</h1><small>atualizado há 12 min</small></header>
+    <section class="hero">
+      <span class="mu">Livre até 5 de janeiro, estimado</span>
+      <b>R$ 1.284,30</b>
+      <div class="bar" role="img" aria-label="Composição do saldo: fatura, contas, parcelas, metas e livre">
+        <i style="width:27%"></i><i class="b2" style="width:17%"></i><i class="est" style="width:8%"></i><i class="b2" style="width:13%"></i><i class="free" style="width:35%"></i>
+      </div>
+      <dl>
+        <dt>Saldo nas contas</dt><dd>R$ 3.652,10</dd>
+        <dt>Fatura aberta</dt><dd>− R$ 987,40</dd>
+        <dt>Contas e boletos</dt><dd>− R$ 612,00</dd>
+        <dt>Parcelas fora da fatura <small>estimado</small></dt><dd>− R$ 288,40</dd>
+        <dt>Reservado para metas</dt><dd>− R$ 480,00</dd>
+        <dt class="total">Livre</dt><dd class="total">R$ 1.284,30</dd>
+      </dl>
+      <p class="daily"><strong>R$ 183,47 por dia</strong> nos próximos 7 dias. Hoje já saíram R$ 64,90.</p>
+    </section>
+    <h2>Vence esta semana <a>Ver calendário</a></h2>
+    <div class="item"><div>Energia<small>quinta, 31</small></div><div>R$ 214,60</div></div>
+    <div class="item"><div>Internet<small class="warn">amanhã, pagamento em verificação</small></div><div>R$ 109,90</div></div>
+    <div class="item"><div>Aluguel da garagem<small>sábado, 2</small></div><div>R$ 180,00</div></div>
+  </main>
+  <nav>
+    <span class="on"><svg><use href="#home"/></svg>Início</span><span><svg><use href="#list"/></svg>Transações</span><span><svg><use href="#plan"/></svg>Planejamento</span><span><svg><use href="#chart"/></svg>Análises</span><span><svg><use href="#cog"/></svg>Ajustes</span>
+  </nav>
+</div>
+</figure>
+
+<figure>
+<figcaption>Transações, escuro</figcaption>
+<div class="phone">
+  <main>
+    <header><h1>Transações</h1><a class="link">Filtrar</a></header>
+    <div class="search">Buscar estabelecimento ou valor</div>
+    <div class="review">
+      <strong>2 capturas para revisar</strong>
+      <div class="item"><div>Compra sem estabelecimento<small class="warn">falta: onde foi</small></div><div>R$ 42,00</div></div>
+      <div class="acts"><button class="p">Completar</button><button>Depois</button></div>
+    </div>
+    <p class="day"><span>Hoje</span><span>− R$ 64,90</span></p>
+    <div class="item"><div>Mercado Vila Nova<small>Supermercado, débito Inter, notificação</small></div><div>− R$ 52,90</div></div>
+    <div class="item"><div>Posto Horizonte<small>Combustível, Nubank, notificação</small></div><div>− R$ 12,00</div></div>
+    <p class="day"><span>Ontem</span><span>+ R$ 110,10</span></p>
+    <div class="item"><div>Pix de Ana Exemplo<small>Reembolso, Inter, extrato</small></div><div class="in">+ R$ 150,00</div></div>
+    <div class="item"><div>Inter → PicPay<small>Transferência entre contas suas</small></div><div class="mu">R$ 200,00</div></div>
+    <div class="item"><div>Streaming Exemplo<small>Assinaturas, crédito Nubank, mensal</small></div><div>− R$ 39,90</div></div>
+  </main>
+  <button class="p add">Registrar</button>
+  <nav>
+    <span><svg><use href="#home"/></svg>Início</span><span class="on"><svg><use href="#list"/></svg>Transações</span><span><svg><use href="#plan"/></svg>Planejamento</span><span><svg><use href="#chart"/></svg>Análises</span><span><svg><use href="#cog"/></svg>Ajustes</span>
+  </nav>
+</div>
+</figure>
+
+<figure>
+<figcaption>Início, claro</figcaption>
+<div class="phone light">
+  <main>
+    <header><h1>Dezembro</h1><small>atualizado há 12 min</small></header>
+    <section class="hero">
+      <span class="mu">Livre até 5 de janeiro, estimado</span>
+      <b>R$ 1.284,30</b>
+      <div class="bar" role="img" aria-label="Composição do saldo: fatura, contas, parcelas, metas e livre">
+        <i style="width:27%"></i><i class="b2" style="width:17%"></i><i class="est" style="width:8%"></i><i class="b2" style="width:13%"></i><i class="free" style="width:35%"></i>
+      </div>
+      <dl>
+        <dt>Saldo nas contas</dt><dd>R$ 3.652,10</dd>
+        <dt>Fatura aberta</dt><dd>− R$ 987,40</dd>
+        <dt>Contas e boletos</dt><dd>− R$ 612,00</dd>
+        <dt>Parcelas fora da fatura <small>estimado</small></dt><dd>− R$ 288,40</dd>
+        <dt>Reservado para metas</dt><dd>− R$ 480,00</dd>
+        <dt class="total">Livre</dt><dd class="total">R$ 1.284,30</dd>
+      </dl>
+      <p class="daily"><strong>R$ 183,47 por dia</strong> nos próximos 7 dias. Hoje já saíram R$ 64,90.</p>
+    </section>
+    <h2>Vence esta semana <a>Ver calendário</a></h2>
+    <div class="item"><div>Energia<small>quinta, 31</small></div><div>R$ 214,60</div></div>
+    <div class="item"><div>Internet<small class="warn">amanhã, pagamento em verificação</small></div><div>R$ 109,90</div></div>
+    <div class="item"><div>Aluguel da garagem<small>sábado, 2</small></div><div>R$ 180,00</div></div>
+  </main>
+  <nav>
+    <span class="on"><svg><use href="#home"/></svg>Início</span><span><svg><use href="#list"/></svg>Transações</span><span><svg><use href="#plan"/></svg>Planejamento</span><span><svg><use href="#chart"/></svg>Análises</span><span><svg><use href="#cog"/></svg>Ajustes</span>
+  </nav>
+</div>
+</figure>
+</div>
+</body>
+</html>

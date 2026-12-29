@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Assistente financeiro</string>
+    <string name="nav_home">Início</string>
+    <string name="nav_transactions">Transações</string>
+    <string name="nav_planning">Planejamento</string>
+    <string name="nav_analysis">Análises</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="empty_home">Nenhuma conta cadastrada. O saldo livre aparece quando houver contas e lançamentos.</string>
+    <string name="empty_transactions">Nenhum lançamento registrado.</string>
+    <string name="empty_planning">Nenhum orçamento ou meta.</string>
+    <string name="empty_analysis">Sem dados para analisar. As análises usam apenas os seus lançamentos.</string>
+    <string name="empty_settings">Nenhum ajuste disponível nesta versão.</string>
+</resources>

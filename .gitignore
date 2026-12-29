@@ -1,0 +1,11 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+.superpowers/
+gradle-9.9.4-bin/
+platform-tools-latest-windows/

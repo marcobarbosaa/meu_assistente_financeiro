@@ -1,0 +1,91 @@
+ORQUESTRAÇÃO DE SUBAGENTES E
+DESENVOLVIMENTO
+Atue como agente principal, responsável pela
+coordenação técnica, arquitetura, planejamento,
+integração e supervisão de todo o projeto.
+Utilize o sistema nativo de subagentes do
+Claude Code quando necessário.
+Documentação oficial: https://code.claude.com/
+docs/en/sub-agents
+1. Divisão de responsabilidades
+Agente de Arquitetura
+Arquitetura do aplicativo.
+Modelagem do banco de dados.
+Organização de arquivos.
+Gerenciamento de dependências.
+Definição dos contratos entre módulos.
+Agente Especialista em Android
+Kotlin e Jetpack Compose.
+NotificationListenerService.
+Integrações com Inter, Nubank e PicPay.
+Importação de extratos.
+OCR e compartilhamento de documentos.
+Central de boletos.
+Permissões do Android.
+Agente de Inteligência Financeira
+Cálculos financeiros.
+Categorização.
+Conciliação.
+Deduplicação.
+Parcelamentos.
+Projeções.
+Simuladores.
+Análises comportamentais.
+Agente de UI/UX
+Identidade visual.
+Design system.
+Desenvolvimento das interfaces.
+Análise das referências visuais.
+Auditoria anti-AI Slop.
+Acessibilidade e experiência do usuário.
+Agente de Segurança e Qualidade
+Auditoria de segurança.
+Privacidade.
+Criptografia.
+Revisão de código.
+Testes automatizados.
+Validação dos cálculos financeiros.
+Desempenho.
+Prevenção de regressões.
+2. Regras de orquestração
+O agente principal deverá coordenar todos os
+subagentes.
+Utilize subagentes somente quando sua
+participação agregar valor.
+Não permita alterações simultâneas nos
+mesmos arquivos.
+Paralelize apenas atividades independentes.
+Utilize isolamento de trabalho quando
+necessário.
+Preserve uma arquitetura e um banco de
+dados consistentes.
+Evite duplicação de responsabilidades.
+Revise os resultados antes de integrá-los.
+Não inicie a próxima fase sem validar a
+anterior.
+Otimize o consumo de tokens e recursos.
+3. Documentação e continuidade
+Mantenha atualizados os arquivos:
+CLAUDE.md - regras gerais e contexto
+permanente.
+DESIGN.md - identidade visual e diretrizes de
+interface.
+ROADMAP.md - fases, progresso
+pendências.
+e
+ARCHITECTURE.md - arquitetura e decisões
+técnicas.
+4. Fluxo de execução
+Análise e planejamento.
+Aprovação do usuário.
+Delegação das responsabilidades.
+Implementação por etapas.
+Revisão independente.
+Correção de problemas.
+Validação e integração.
+Atualização da documentação.
+Entrega final do APК.
+O agente principal será responsável por
+garantir que o trabalho dos subagentes
+resulte em um aplicativo único, consistente,
+seguro e funcional.

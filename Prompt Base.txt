@@ -1,0 +1,728 @@
+# 1. CONTEXTO Е ОВJETIVO
+Você será responsável pelo planejamento,
+design, desenvolvimento, testes, segurança,
+documentação e entrega de um aplicativo
+Android nativo de inteligência financeira
+pessoal.
+O aplicativo será exclusivamente para meu
+uso pessoal, funcionando prioritariamente de
+maneira local e offline.
+Não quero apenas um aplicativo de registro
+de despesas. Quero uma central financeira
+inteligente capaz de organizar minhas
+movimentações, compreender meus hábitos
+de consumo, antecipar compromissos
+financeiros e auxiliar na tomada de decisões.
+Princípios fundamentais
+Segurança e privacidade.
+Automação financeira.
+Precisão dos dados.
+Identidade visual própria.
+Excelente experiência de utilização.
+Fluidez e desempenho.
+Código limpo e organizado.
+Facilidade de expansão.
+Independência de servidores externos.
+Ausência de mensalidades obrigatórias.
+Nesta etapa, o projeto será exclusivamente
+Android. Não desenvolva versões para iOS,
+aplicações web ou PWA.
+
+# 2. INSTITUIÇÕES FINANCEIRAS
+O aplicativo deverá oferecer suporte inicial às
+seguintes instituições:
+Instituição
+Identificador oficial Android
+Banco Inter
+br.com.intermedium
+
+# 3.
+Nubank
+com.nu.production
+PicPay
+com.picpаy
+O Banco Inter será a instituição prioritária.
+Desenvolva uma arquitetura modular que
+permita adicionar novas instituições
+futuramente sem reestruturar o aplicativo.
+CAPTURA AUTOMÁTICA DE TRANSAÇÕES
+Implemente um sistema de leitura automática
+de notificações bancárias utilizando
+exclusivamente a API pública e oficial do
+Android.
+Documentação oficial
+https://developer.android.com/reference/
+android/service/notification/
+NotificationListenerService
+https://developer.android.com/reference/
+android/service/notification/
+StatusBarNotification
+https://developer.android.com/reference/
+android/app/Notification
+https://support.google.com/android/answer/
+12623953
+Componentes técnicos
+Utilize, quando aplicável:
+NotificationListenerService
+StatusBarNotification
+onNotificationPosted()
+onListenerConnected()
+Notification.EXTRA_TITLE
+Notification.EXTRA_TEXT
+Notification.EXTRA_BIG_TEXT
+Settings.ACTION_NOTIFICATION_LISTENER_S
+ETTINGS
+android.permission.BIND_NOTIFICATION_LIST
+ENER_SERVICE
+Implemente o serviço nativamente em Kotlin
+e declare corretamente suas configurações
+no AndroidManifest.
+A integração não deverá exigir chaves de API,
+tokens bancários ou conexão com servidores
+externos.
+Processamento das notificações
+Identifique, quando as informações estiverem
+disponíveis:
+Instituição financeira.
+Compras no crédito.
+Compras no débito.
+Pix enviados.
+Pix recebidos.
+Pagamentos.
+Estornos.
+Reembolsos.
+Valores.
+Datas.
+Estabelecimentos.
+Possíveis categorias financeiras.
+Desenvolva interpretadores independentes
+para Banco Inter, Nubank e PicPay.
+Diferencie o horário de recebimento da
+notificação do horário efetivo da
+movimentação.
+Controle e segurança
+Permita:
+Autorizar explicitamente o acesso às
+notificações.
+Ativar ou desativar instituições
+individualmente.
+Consultar o funcionamento da captura
+automática.
+Revisar transações incompletas.
+Corrigir informações interpretadas
+incorretamente.
+Filtre as notificações pela instituição de
+origem antes de processar seus conteúdos.
+Não capture, processe ou armazene:
+Conversas pessoais.
+Notificações de aplicativos não autorizados.
+Senhas.
+Códigos de autenticação.
+Tokens bancários.
+Propagandas.
+Mensagens de segurança.
+Não utilize engenharia reversa, APIs bancárias
+privadas, serviços de acessibilidade para
+leitura de telas ou mecanismos para
+contornar restrições do Android.
+Informe claramente que a captura de
+notificações não representa uma
+sincronização bancária completa.
+
+# 4. IMPORTAÇÃO DE EXTRATOS E FATURAS
+Desenvolva um sistema de importação de
+documentos financeiros.
+Formatos suportados
+CSV.
+OFX.
+XLSX.
+PDF.
+Priorize CSV e OFX quando disponíveis.
+Implemente importadores específicos para
+cada instituição e um importador genérico
+configurável.
+sistema deverá:
+Identificar a instituição financeira.
+Interpretar datas, valores e descrições.
+Reconhecer receitas e despesas.
+Identificar transferências e estornos.
+Reconhecer compras parceladas quando
+possível.
+Categorizar movimentações.
+Apresentar uma prévia.
+Permitir revisão e confirmação.
+Detectar possíveis duplicidades.
+Manter um histórico das importações.
+Permitir desfazer importações.
+Sinalizar informações incompletas.
+Não invente dados ausentes ou considere
+uma interpretação incerta como definitiva.
+5. MÉTODOS COMPLEMENTARES DE REGISTRO
+Além das notificações e importações,
+implemente outros métodos para registrar
+movimentações.
+
+# 5.1. OCR e leitura de documentos
+Permita fotografar ou selecionar:
+Notas fiscais.
+Comprovantes.
+Recibos.
+Prints de transações.
+Boletos.
+Extraia valores, datas, estabelecimentos e
+outros dados financeiros pertinentes.
+Considere o Google ML Kit Text Recognition
+com modelo incorporado ao aplicativo, desde
+que seja compatível com os requisitos de
+privacidade e funcionamento offline.
+Documentação:
+https://developers.google.com/ml-kit/vision/
+text-recognition/v2/android
+Apresente uma prévia e solicite confirmação
+antes de registrar informações incertas.
+# 5.2. Compartilhamento direto
+Permita receber documentos, imagens, textos
+e comprovantes através do menu de
+compartilhamento do Android.
+Exemplo: ao concluir um Pix, posso
+compartilhar o comprovante diretamente com
+o gerenciador financeiro.
+Utilize os mecanismos oficiais do Android,
+incluindo ACTION_SEND e, quando aplicável,
+ACTION_SEND_MULTIPLE.
+Documentação:
+https://developer.android.com/training/
+sharing/receive
+# 5.3. Comprovantes de e-mail
+Permita compartilhar mensagens e anexos
+específicos com o aplicativo.
+Não solicite acesso integral à conta de e-mail.
+# 5.4. Widget de registro rápido
+Desenvolva um widget para a tela inicial do
+Android que permita iniciar rapidamente o
+registro de uma despesa ou receita.
+Documentação:
+https://developer.android.com/develop/ui/
+views/appwidgets/overview
+
+# 6. CONCILIAÇÃO FINANCEIRA
+Desenvolva um mecanismo de prevenção de
+duplicidades entre:
+Notificações bancárias.
+Extratos.
+Faturas.
+Comprovantes.
+Registros por OCR.
+Registros manuais.
+Considere instituição, valor, data,
+estabelecimento, tipo de movimentação е
+identificadores disponíveis.
+Reconheça transferências entre minhas
+próprias contas, evitando contabilizá-las
+como novas receitas ou despesas.
+Não duplique despesas ao registrar o
+pagamento de uma fatura cujas compras já
+foram contabilizadas.
+Quando a correspondência não for
+suficientemente confiável, solicite
+confirmação manual.
+Mantenha a rastreabilidade das informações
+e a origem de cada registro.
+
+# 7. CENTRAL DE CONTAS E CARTÕES
+Permita cadastrar múltiplas contas e cartões.
+Contas bancárias
+Instituição.
+Nome personalizado.
+Saldo inicial.
+Saldo registrado ou estimado.
+Histórico de movimentações.
+Última atualização.
+Estado de conciliação.
+Cartões de crédito
+Instituição.
+Nome personalizado.
+Limite informado.
+Limite disponível estimado.
+Data de fechamento.
+Data de vencimento.
+Fatura atual.
+Faturas futuras.
+Compras parceladas.
+Histórico de faturas.
+Permita consultar as instituições
+individualmente ou de forma consolidada.
+Não armazene números completos de
+cartões, senhas ou CVV.
+
+# 8. DASHBOARD FINANCEIRO
+Desenvolva uma tela inicial inteligente,
+objetiva e personalizável.
+Apresente:
+Saldo consolidado.
+Saldo livre estimado.
+Receitas mensais.
+Despesas mensais.
+Resultado financeiro.
+Faturas.
+Compromissos futuros.
+Próximos vencimentos.
+Gastos por categoria.
+Últimas transações.
+Evolução financeira.
+Progresso das metas.
+Orçamentos próximos do limite.
+Limite diário de gastos.
+Diferencie informações confirmadas,
+estimadas, incompletas e desatualizadas.
+Evite sobrecarregar a tela inicial. Organize as
+informações conforme sua relevância.
+
+# 9. CENTRAL DE TRANSAÇÕES
+Implemente:
+Pesquisa avançada.
+Filtros por período.
+Filtros por instituição.
+Filtros por categoria.
+Filtros por cartão.
+Filtros por tipo de movimentação.
+Cadastro manual.
+Edição.
+Exclusão com confirmação.
+Observações.
+Identificação da origem.
+Divisão de despesas entre categorias.
+Histórico de alterações relevantes.
+10. CATEGORIZAÇÃO INTELIGENTE
+Desenvolva um sistema de categorização
+automática baseado em regras e aprendizado
+local das preferências do usuário.
+Categorias iniciais:
+Alimentação.
+Transporte.
+Combustível.
+Lazer.
+Entretenimento.
+Saúde.
+Educação.
+Moradia.
+Supermercado.
+Tecnologia.
+Compras.
+Assinaturas.
+Investimentos.
+Outros.
+Permita criar, editar e excluir categorias
+personalizadas.
+Utilize as correções manuais para melhorar
+classificações futuras.
+11. PLANEJAMENTO E ORÇAMENTO
+Permita estabelecer orçamentos mensais
+gerais ou por categoria.
+Apresente:
+Valor planejado.
+Valor utilizado.
+Valor restante.
+Percentual consumido.
+Projeção para o final do mês.
+Alertas de aproximação do limite.
+Histórico de cumprimento.
+Permita configurar orçamentos recorrentes.
+12. SALDO LIVRE REAL
+Calcule uma estimativa de quanto dinheiro
+está efetivamente disponível para novas
+despesas.
+Considere:
+Saldo registrado.
+Contas a pagar.
+Faturas.
+Parcelas.
+Compromissos financeiros futuros.
+Valores reservados para metas.
+Recebimentos previstos.
+Exemplo:
+13. Saldo: R 2.000.Compromissos: R 1.300.
+Saldo livre estimado: R$ 700.
+Evite contabilizar compromissos duas vezes.
+Permita configurar o horizonte temporal do
+cálculo.
+14. LIMITE DIÁRIO DINÂMICO
+Calcule quanto posso gastar diariamente até
+uma data escolhida, considerando o saldo
+livre estimado e os compromissos previstos.
+O valor deverá ser atualizado conforme novas
+despesas e receitas forem registradas.
+Apresente um indicador de consumo diário e
+explique a composição do cálculo.
+15. CENTRAL DE BOLETOS E PAGAMENTO
+ASSISTIDO
+Desenvolva um módulo exclusivo para
+cadastro, organização e acompanhamento de
+boletos.
+Cadastro
+Permita:
+Importar boletos em PDF.
+Escanear códigos de barras.
+Colar a linha digitável.
+Importar imagens.
+Realizar cadastro manual.
+Extraia, quando disponível:
+Beneficiário.
+Valor.
+Vencimento.
+Linha digitável.
+Código de barras.
+Descrição.
+Valide a estrutura dos códigos e seus dígitos
+verificadores quando aplicável.
+Não considere essa validação como garantia
+de autenticidade do boleto.
+Pagamento assistido
+Crie o seguinte fluxо:
+Selecionar o boleto cadastrado.
+Selecionar a instituição utilizada para
+pagamento.
+Copiar a linha digitável mediante ação
+explícita.
+Abrir o aplicativo bancário escolhido.
+Permitir que o usuário confira o beneficiário e
+o valor.
+O pagamento deverá ser autorizado
+exclusivamente no aplicativo oficial do banco.
+Não execute pagamentos diretamente nem
+automatize autenticações bancárias.
+Não utilize mecanismos que contornem os
+sistemas de segurança das instituições.
+Reconhecimento de pagamento
+Após o pagamento, tente identificar uma
+notificação bancária correspondente.
+Compare informações como:
+Valor.
+Data.
+Beneficiário.
+Instituição.
+Identificadores disponíveis.
+Implemente os seguintes estados:
+Pendente.
+Próximo do vencimento.
+Vencido.
+Pagamento em verificação.
+Provavelmente pago.
+Pago.
+Cancelado.
+Somente marque automaticamente como
+pago quando houver evidência
+suficientemente confiável.
+Quando necessário, permita confirmar através
+de comprovante compartilhado, extrato
+importado ou registro manual.
+Nunca considere a simples abertura do
+aplicativo bancário como confirmação de
+pagamento.
+16. CALENDÁRIO FINANCEIRO
+Desenvolva um calendário contendo:
+Boletos.
+Contas a pagar.
+Faturas.
+Parcelas.
+Assinaturas.
+Recebimentos.
+Salários.
+Compromissos recorrentes.
+Permita visualização diária, semanal e
+mensal, com lembretes configuráveis.
+17. ASSINATURAS E RECORRÊNCIAS
+Identifique possíveis pagamentos recorrentes
+e solicite confirmação quando houver dúvidas.
+Apresente:
+Nome do serviço.
+Custo mensal.
+Custo anual estimado.
+Próxima cobrança.
+Histórico de valores.
+Reajustes.
+Status da assinatura.
+18. МЕTAS FINANCEIRAS
+Permita criar metas personalizadas contendo:
+Nome.
+Valor desejado.
+Valor acumulado.
+Prazo.
+Contribuição mensal.
+Percentual de conclusão.
+Previsão de conclusão.
+Histórico de contribuições.
+Exemplos: reserva de emergência, viagens,
+equipamentos, veículos e objetivos pessoais.
+19. VALORES A RECEBER
+Implemente o controle de:
+Dinheiro emprestado.
+Reembolsos pendentes.
+Compras divididas.
+Pagamentos esperados.
+Outros valores a receber.
+Permita registrar responsáveis, valores,
+prazos e estados de pagamento.
+20. SIMULADOR DE COMPRAS E DECISÕES
+Permita simular uma compra antes de realizála.
+Considere:
+Valor.
+Forma de pagamento.
+Parcelamento.
+Juros.
+Instituição ou cartão.
+Compromissos existentes.
+Apresente o impacto sobre:
+Saldo livre.
+Orçamento mensal.
+Faturas futuras.
+Metas financeiras.
+Capacidade de economia.
+Permita comparar diferentes cenários e
+formas de pagamento.
+Adicione um indicador opcional que converta
+o custo de uma compra em horas de trabalho,
+com base na remuneração e nas horas de
+trabalho informadas pelo usuário.
+21. SIMULADOR DE IMPREVISTOS
+Permita simular situações como:
+Perda temporária de renda.
+Despesas inesperadas.
+Redução de receitas.
+Aumento de custos mensais.
+Calcule por quanto tempo as reservas
+registradas poderiam cobrir as despesas
+estimadas.
+Apresente resultados como simulações, não
+como garantias financeiras.
+22. PROJEÇÕES FINANCEIRAS
+Desenvolva projeções para:
+30 dias.
+60 dias.
+90 dias.
+180 dias.
+365 dias.
+Considere rendimentos previstos, despesas
+recorrentes, parcelas e compromissos futuros.
+Diferencie valores confirmados de
+estimativas.
+23. INTELIGÊNCIA FINANCEIRA LOCAL
+Implemente um motor de análise baseado em
+regras, estatísticas e processamento local.
+Identifique:
+Mudanças nos hábitos de consumo.
+Aumentos de despesas.
+Estabelecimentos mais frequentados.
+Gastos médios por estabelecimento.
+Despesas fora do padrão.
+Comprometimento crescente da renda.
+Assinaturas recorrentes.
+Redução da capacidade de economia.
+Categorias que mais impactam o orçamento.
+Exemplos de análises:
+Você gastou 23% a mais com alimentação
+neste mês.
+Suas assinaturas representam R'$ 150
+mensais.
+Seus gastos com lazer aumentaram nos
+últimos três meses.
+Não utilize APIs externas de inteligência
+artificial nesta etaра.
+Não invente conclusões e permita consultar
+os dados que fundamentam cada análise.
+24. CONTROLE PATRIMONIAL
+Permita acompanhar:
+Saldos bancários.
+Reservas.
+Investimentos cadastrados.
+Dívidas.
+Valores a receber.
+Patrimônio líquido registrado.
+Apresente a evolução histórica das
+informações.
+Não trate saldo estimado ou investimento
+desatualizado como valor confirmado em
+tempo real.
+25. RELATÓRIOS E RETROSPECTIVAS
+Desenvolva relatórios semanais, mensais,
+anuais e personalizados.
+Apresente:
+Receitas.
+Despesas.
+Resultado financeiro.
+Gastos por categoria.
+Gastos por estabelecimento.
+Gastos por instituição.
+Comparação entre períodos.
+Evolução patrimonial.
+Cumprimento dos orçamentos.
+Progresso das metas.
+Adicione uma retrospectiva mensal visual e
+personalizada, apresentando os principais
+acontecimentos e conquistas financeiras do
+período.
+Permita exportação em PDF e CSV.
+26. NOTIFICAÇÕES INTELIGENTES
+Desenvolva alertas locais para:
+Boletos e contas próximos do vencimento.
+Fechamento de faturas.
+Vencimento de cartões.
+Aproximação dos limites do orçamento.
+Gastos fora do padrão.
+Alterações de assinaturas.
+Progresso das metas.
+Falhas na captura automática.
+Permita configurar, silenciar ou desativar
+alertas.
+Não exponha informações financeiras
+sensíveis na tela bloqueada por padrão.
+27. DIREÇÃO VISUAL E REFERÊNCIAS
+Quero uma interface de nível profissional,
+sofisticada e autoral, evitando a aparência
+genérica de aplicações produzidas por IA.
+Antes de desenvolver a interface, consulte as
+seguintes referências utilizando o navegador,
+caso necessário.
+Copilot Money
+https://refs.gallery/apps/copilot-money
+Observe a hierarquia visual, os indicadores, a
+tipografia, os gráficos e o acabamento
+premium.
+Monarch Money
+https://www.monarch.com/blog/june-productupdate
+Observe a apresentação de relatórios,
+gráficos financeiros, metas e projeções.
+Origin Financial
+https://useorigin.com/products/spending
+Observe a organização das análises
+financeiras e a apresentação de informações
+complexas.
+Nomi - Expense Tracker
+https://dribbble.com/shots/27288615-NomiExpense-Tracker-App
+Observe a estética escura, o contraste, a
+organização das transações e a composição
+dos componentes.
+Utilize essas referências como inspiração,
+sem copiar diretamente suas interfaces,
+identidades ou marcas.
+Conceito visual
+Fintech Premium Minimalista.
+O aplicativo deverá parecer uma central de
+inteligência financeira pessoal, e não outro
+aplicativo bancário convencional.
+Paleta sugerida
+Fundo principal: #101416
+Superfícies secundárias: #191F22
+Verde-petróleo: #176B63
+Verde-menta: #73E2AE
+Texto principal: #F4F6F5
+Texto secundário: #929DA3
+Indicadores negativos: #F07178
+Indicadores de atenção: #F2C46D
+Priorize o tema escuro e desenvolva uma
+versão clara consistente.
+Valide o contraste da paleta e ajuste as cores
+quando necessário para garantir
+acessibilidade.
+Tipografia
+Explore Manrope, Plus Jakarta Sans ou outras
+fontes adequadas à identidade proposta.
+Utilize hierarquia tipográfica clara, números
+financeiros bem destacados e alinhamento
+consistente dos valores monetários.
+Navegação sugerida
+Início.
+Transações.
+Planejamento.
+Análises.
+Configurações.
+Apresente uma proposta visual antes da
+implementação definitiva.
+28. DIRETRIZES ANTI-AI SLOP
+Antes de implementar qualquer interface,
+estude os seguintes materiais:
+Impeccable - Galeria de vícios de design
+https://impeccable.style/slop/
+https://github.com/pbakaus/impeccable
+OpenAI - Designing Delightful Frontends
+https://developers.openai.com/blog/
+designing-delightful-frontends-with-gpt-5-4
+Supercharge Design – 60+ Signs of Al Slop
+https://supercharge.design/blog/60-signs-ofai-slop-in-ui-design
+Anthropic - Frontend Design Skill
+https://github.com/anthropics/skills/blob/
+main/skills/frontend-design/SKILL.md
+DesignCode - How to Avoid Al Slop
+https://www.youtube.com/watch?
+v=M4DNgml7MIM
+Consulte os artigos, exemplos visuais e os
+capítulos ou transcrição do vídeo quando
+disponíveis.
+Caso algum material não esteja acessível,
+informe a limitação.
+Adapte as orientações ao desenvolvimento
+Android nativo. Não substitua a stack
+aprovada por tecnologias web.
+Não instale ferramentas ou dependências
+externas automaticamente apenas porque
+foram recomendadas nesses materiais. Avalie
+sua necessidade, compatibilidade, licença e
+segurança.
+Vícios que deverão ser evitados
+Cards dentro de cards.
+Badges decorativas.
+Rótulos redundantes.
+Títulos que repetem informações.
+Gradientes exagerados.
+Glassmorphism excessivo.
+Efeitos de brilho desnecessários.
+Bordas excessivamente arredondadas.
+Ícones meramente decorativos.
+Tipografia sem personalidade.
+Hierarquia visual inconsistente.
+Espaçamentos irregulares.
+Componentes repetitivos sem necessidade.
+Interfaces sobrecarregadas.
+Animações sem propósito.
+Aparência padrão e genérica do Material
+Design.
+Textos excessivamente promocionais.
+Botões sem funcionalidade.
+Falsos indicadores e dados inventados.
+Falta de tratamento para estados vazios e
+erros.
+Ao implementar uma tela, questione se cada
+elemento possui uma finalidade real.
+Não transforme regras estéticas em
+proibições absolutas quando um componente
+for necessário para a usabilidade.
+29. SISTEMA DE DESIGN E ORGANIZAÇÃO DO
+CLAUDE CODE
+Crie um arquivo DESIGN.md na raiz do projeto,
+contendo:
+Conceito visual.
+Referências.
+Paleta.
+Tipografia.
+Espaçamentos.
+Iconografia.
+Componentes.
+Estilos de gráficos.
+Regras de contraste.
+Estados interativos.
+Animações.
+Diretrizes anti-AI Slop.
+Crie também um arquivo CLAUDE.md com
+instruções permanentes do projeto, incluindo
+arquitetura, segurança, convenções de código,
+regras financeiras, processos de validação e
+referência ao DESIGN.md.
+Mantenha esses arquivos atualizados
+conforme decisões forem aprovadas.
+30. AUDITORIA VISUAL E FUNCIONAL
+Antes de considerar uma tela concluída:
+Execute o aplicativo no emulador Android.
+Capture as telas.
+Analise a composição visual.
+Compare os resultados com as referências
+aprovadas.
