@@ -9,3 +9,18 @@ local.properties
 .superpowers/
 gradle-9.9.4-bin/
 platform-tools-latest-windows/
+
+# Segredos
+.env
+.env.*
+*.pem
+*.key
+*.p12
+keystore.properties
+google-services.json
+
+# Dados pessoais exportados pelo app
+*.afbk
+!domain/src/test/resources/backup-v1.afbk
+amostras-notificacoes*.txt
+*.db
