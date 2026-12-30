@@ -89,6 +89,32 @@ faria o filtro nunca casar.
 CSV e OFX primeiro; XLSX e PDF depois. Sempre com prévia e confirmação. PDF com
 senha é aberto em memória e a senha não é salva.
 
+OFX e CSV estão prontos (limite de 5 MB e 5.000 linhas). O CSV tem as colunas
+adivinhadas pelo cabeçalho, com ajuste manual. Parsers por banco vêm com
+arquivos reais anonimizados.
+
+**Decisões minhas, podem mudar:**
+
+- Só linhas novas vêm marcadas. Repetida é a de mesmo identificador, data e
+  valor (ou data, valor e descrição) já importada no mesmo destino. Parecida é a
+  de mesmo valor, sentido compatível e até 2 dias; desmarcada, fica ligada ao
+  lançamento.
+- Na dúvida a linha vem desmarcada, "confira antes de marcar": valor positivo em
+  fatura sem dizer que é estorno, ou pagamento de fatura que pode ser outra conta.
+- Linhas de saldo são ignoradas e contadas. OFX com mais de uma conta ou em outra
+  moeda é recusado.
+- Quando o saldo da conta mudaria, você escolhe entre atualizar e manter (o que
+  ajusta o saldo inicial). Não há opção padrão. Excluir um lançamento importado
+  devolve a parte dele no ajuste; editar o valor depois muda o saldo.
+- Em fatura, a linha de pagamento não entra: ele vem pelo extrato da conta.
+  Compras e estornos de fatura vencida sem pagamento registrado vêm desmarcados.
+- A outra ponta de uma transferência própria já registrada vira transferência, a
+  menos que você recuse; desfazer devolve o lançamento como era.
+- A categoria é a usada por último na mesma descrição.
+- Desfazer exclui o que a importação criou, inclusive o editado depois. Se uma
+  importação posterior usa os mesmos lançamentos, ela é desfeita antes. Excluir
+  um lançamento libera a linha para nova importação.
+
 ## 6. Conciliação e regras financeiras
 
 - Correspondência por identificador (FITID, ID do Pix) é automática.

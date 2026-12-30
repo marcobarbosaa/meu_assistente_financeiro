@@ -138,3 +138,39 @@ data class SettlementEntity(
     val month: String,
     val transactionId: Long?,
 )
+
+@Entity(
+    tableName = "import_batch",
+    foreignKeys = [
+        ForeignKey(AccountEntity::class, ["id"], ["accountId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(CardEntity::class, ["id"], ["cardId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("accountId"), Index("cardId")],
+)
+data class ImportBatchEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val importedAt: Long,
+    val fileName: String,
+    val accountId: Long?,
+    val cardId: Long?,
+    val openingAdjustmentCents: Long,
+)
+
+/** Excluir o lançamento libera a linha para ser importada de novo. */
+@Entity(
+    tableName = "import_item",
+    primaryKeys = ["batchId", "itemKey"],
+    foreignKeys = [
+        ForeignKey(ImportBatchEntity::class, ["id"], ["batchId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(EntryEntity::class, ["id"], ["transactionId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("transactionId")],
+)
+data class ImportItemEntity(
+    val batchId: Long,
+    val itemKey: String,
+    val transactionId: Long,
+    val created: Boolean,
+    val previous: String?,
+    val adjustmentCents: Long = 0,
+)

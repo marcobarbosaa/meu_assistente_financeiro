@@ -25,6 +25,7 @@ fun Route(
     security: SecuritySettings,
     navigator: Navigator,
     onPickBackup: () -> Unit,
+    onPickStatement: () -> Unit,
 ) {
     val name = route.substringBefore('/')
     val argument = route.substringAfter('/', "0")
@@ -61,6 +62,7 @@ fun Route(
             Muted("Sem dados para analisar. As análises usam apenas os seus lançamentos.")
         }
         "settings" -> SettingsScreen(viewModel, security, navigator, onPickBackup)
+        "import" -> ImportScreen(ledger, viewModel, navigator, onPickStatement)
         "tx" -> TransactionFormScreen(id, ledger, viewModel, navigator)
         "capture" -> CaptureScreen(ledger, viewModel, navigator)
         "review" -> ReviewScreen(ledger, viewModel, navigator)

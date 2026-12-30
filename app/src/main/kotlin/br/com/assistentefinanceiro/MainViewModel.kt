@@ -2,12 +2,19 @@ package br.com.assistentefinanceiro
 
 import android.app.Application
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.assistentefinanceiro.data.FinanceRepository
+import br.com.assistentefinanceiro.domain.importing.ImportPlan
+import br.com.assistentefinanceiro.domain.importing.MAX_STATEMENT_BYTES
+import br.com.assistentefinanceiro.domain.importing.StatementException
+import br.com.assistentefinanceiro.domain.importing.StatementFile
+import br.com.assistentefinanceiro.domain.importing.openStatement
+import br.com.assistentefinanceiro.domain.model.ImportBatch
 import br.com.assistentefinanceiro.domain.model.Ledger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -27,6 +34,8 @@ sealed interface DataState {
 
     data class Failed(val message: String) : DataState
 }
+
+class PickedStatement(val id: Long, val name: String, val file: StatementFile)
 
 private const val MAX_BACKUP_BYTES = 50 * 1024 * 1024
 
@@ -101,6 +110,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Nome do arquivo a criar, quando a cifragem terminar. */
     var exportName by mutableStateOf<String?>(null)
+
+    /** Arquivo aberto, à espera da conferência. Não sobrevive ao processo ser encerrado. */
+    var statement by mutableStateOf<PickedStatement?>(null)
+
+    fun readStatement(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val picked = withContext(Dispatchers.IO) {
+                    val resolver = getApplication<Application>().contentResolver
+                    val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { if (it.moveToFirst()) it.getString(0) else null }
+                    val input = resolver.openInputStream(uri) ?: throw IOException()
+                    val bytes = input.use { it.readNBytesCompat(MAX_STATEMENT_BYTES + 1) }
+                    PickedStatement(System.nanoTime(), name ?: uri.lastPathSegment ?: "extrato", openStatement(bytes))
+                }
+                statement = picked
+            } catch (error: StatementException) {
+                message = error.problem.message
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                // Cada provedor de documentos falha com a exceção que quiser.
+                message = "Não foi possível ler o arquivo."
+            }
+        }
+    }
+
+    fun importStatement(batch: ImportBatch, plan: ImportPlan, keepBalance: Boolean) {
+        if (busy) return
+        busy = true
+        run(
+            onDone = {
+                busy = false
+                statement = null
+                message = "Importação concluída."
+            },
+            onError = { busy = false },
+        ) { import(batch, plan, keepBalance, LocalDate.now()) }
+    }
 
     fun prepareExport(password: CharArray) {
         message = "Preparando o backup…"

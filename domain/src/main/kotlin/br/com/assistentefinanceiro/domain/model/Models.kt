@@ -65,6 +65,7 @@ enum class TransactionType(val label: String) {
 enum class Origin(val label: String) {
     MANUAL("Manual"),
     NOTIFICATION("Notificação"),
+    IMPORT("Importação"),
 }
 
 @Serializable
@@ -164,6 +165,32 @@ data class Settlement(
     val transactionId: Long? = null,
 )
 
+/** Um arquivo importado. */
+@Serializable
+data class ImportBatch(
+    val id: Long = 0,
+    val importedAt: Long,
+    val fileName: String,
+    val accountId: Long? = null,
+    val cardId: Long? = null,
+    /** Somado ao saldo inicial quando o usuário quis manter o saldo atual. */
+    val openingAdjustment: Money = Money(0),
+)
+
+/** Uma linha do arquivo e o lançamento que ela virou, ou que já era. */
+@Serializable
+data class ImportItem(
+    val batchId: Long,
+    val transactionId: Long,
+    val key: String,
+    /** Criado pela importação: desfazer exclui. */
+    val created: Boolean = false,
+    /** Como o lançamento era antes de virar transferência: desfazer devolve. */
+    val previous: Transaction? = null,
+    /** Quanto este lançamento ajustou o saldo inicial para o saldo atual não mudar. */
+    val adjustment: Money = Money(0),
+)
+
 /** Retrato dos dados do usuário; os cálculos são funções sobre ele. */
 @Serializable
 data class Ledger(
@@ -174,4 +201,6 @@ data class Ledger(
     val captures: List<CaptureRecord> = emptyList(),
     val commitments: List<Commitment> = emptyList(),
     val settlements: List<Settlement> = emptyList(),
+    val imports: List<ImportBatch> = emptyList(),
+    val importItems: List<ImportItem> = emptyList(),
 )

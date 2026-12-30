@@ -4,6 +4,8 @@ import br.com.assistentefinanceiro.domain.expense
 import br.com.assistentefinanceiro.domain.ledger
 import br.com.assistentefinanceiro.domain.ledger.capture
 import br.com.assistentefinanceiro.domain.model.Commitment
+import br.com.assistentefinanceiro.domain.model.ImportBatch
+import br.com.assistentefinanceiro.domain.model.ImportItem
 import br.com.assistentefinanceiro.domain.model.Settlement
 import br.com.assistentefinanceiro.domain.today
 import br.com.assistentefinanceiro.domain.model.HistoryEntry
@@ -126,6 +128,26 @@ class BackupCodecTest {
         val broken = base.copy(cards = base.cards.map { it.copy(closingDay = 0) })
 
         assertEquals(BackupProblem.INVALID_CONTENT, problem(codec.encrypt(BackupData(broken, emptyList()), password)))
+    }
+
+    @Test
+    fun `imports go and come back, and dangling ones are refused`() {
+        val book = ledger(expense(id = 1))
+        val batch = ImportBatch(id = 1, importedAt = 5, fileName = "a.ofx", accountId = 1)
+        val item = ImportItem(1, 1, "id:x", created = true)
+        val data = BackupData(book.copy(imports = listOf(batch), importItems = listOf(item)), emptyList())
+
+        assertEquals(data, codec.decrypt(codec.encrypt(data, password), password))
+
+        val bad = listOf(
+            book.copy(importItems = listOf(item)),
+            book.copy(imports = listOf(batch), importItems = listOf(item.copy(transactionId = 9))),
+            book.copy(imports = listOf(batch.copy(accountId = 9))),
+            book.copy(imports = listOf(batch), importItems = listOf(item, item)),
+        )
+        for (broken in bad) {
+            assertEquals(BackupProblem.INVALID_CONTENT, problem(codec.encrypt(BackupData(broken, emptyList()), password)))
+        }
     }
 
     private fun bill(id: Long) =

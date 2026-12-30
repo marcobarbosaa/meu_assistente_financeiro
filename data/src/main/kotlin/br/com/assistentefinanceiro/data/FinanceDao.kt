@@ -17,6 +17,18 @@ data class Snapshot(
     val captures: List<CaptureEntity>,
     val commitments: List<CommitmentEntity>,
     val settlements: List<SettlementEntity>,
+    val imports: List<ImportBatchEntity>,
+    val importItems: List<ImportItemEntity>,
+)
+
+/** Um lançamento gravado por uma importação; [previous] quando ele já existia. */
+data class ImportedEntry(
+    val key: String,
+    val entry: EntryEntity,
+    val splits: List<SplitEntity>,
+    val changes: List<HistoryEntity>,
+    val previous: String?,
+    val adjustmentCents: Long = 0,
 )
 
 @Dao
@@ -67,6 +79,68 @@ abstract class FinanceDao {
     )
     abstract suspend fun reopenMismatched(entryId: Long, type: String)
 
+    @Query("SELECT * FROM import_batch ORDER BY id") abstract suspend fun imports(): List<ImportBatchEntity>
+
+    @Query("SELECT * FROM import_item ORDER BY batchId, itemKey")
+    abstract suspend fun importItems(): List<ImportItemEntity>
+
+    @Insert abstract suspend fun insertImport(batch: ImportBatchEntity): Long
+    @Insert abstract suspend fun insertImports(items: List<ImportBatchEntity>)
+    @Insert abstract suspend fun insertImportItems(items: List<ImportItemEntity>)
+    @Query("DELETE FROM import_batch WHERE id = :id") abstract suspend fun deleteImport(id: Long)
+    @Query("DELETE FROM import_batch") abstract suspend fun clearImports()
+    @Query("UPDATE account SET openingBalanceCents = openingBalanceCents + :cents WHERE id = :id")
+    abstract suspend fun shiftOpeningBalance(id: Long, cents: Long)
+
+    /** Grava o arquivo inteiro ou nada. */
+    @Transaction
+    open suspend fun writeImport(
+        batch: ImportBatchEntity,
+        entries: List<ImportedEntry>,
+        links: List<ImportItemEntity>,
+    ): Long {
+        val id = insertImport(batch)
+        val written = entries.map {
+            val entryId = saveEntry(it.entry, it.splits, it.changes)
+            ImportItemEntity(
+                id, it.key, entryId, created = it.previous == null, previous = it.previous,
+                adjustmentCents = it.adjustmentCents,
+            )
+        }
+        insertImportItems(written + links.map { it.copy(batchId = id) })
+        batch.accountId?.let { shiftOpeningBalance(it, batch.openingAdjustmentCents) }
+        return id
+    }
+
+    @Transaction
+    open suspend fun undoImport(batch: ImportBatchEntity, delete: List<Long>, restore: List<ImportedEntry>) {
+        restore.forEach { saveEntry(it.entry, it.splits, it.changes) }
+        delete.forEach { deleteEntry(it) }
+        batch.accountId?.let { shiftOpeningBalance(it, -batch.openingAdjustmentCents) }
+        deleteImport(batch.id)
+    }
+
+    @Query(
+        "UPDATE account SET openingBalanceCents = openingBalanceCents - COALESCE((SELECT SUM(i.adjustmentCents) " +
+            "FROM import_item i JOIN import_batch b ON b.id = i.batchId " +
+            "WHERE i.transactionId = :entryId AND b.accountId = account.id), 0)",
+    )
+    abstract suspend fun releaseBalanceOf(entryId: Long)
+
+    @Query(
+        "UPDATE import_batch SET openingAdjustmentCents = openingAdjustmentCents - COALESCE((SELECT " +
+            "SUM(adjustmentCents) FROM import_item WHERE batchId = import_batch.id AND transactionId = :entryId), 0)",
+    )
+    abstract suspend fun releaseAdjustmentOf(entryId: Long)
+
+    /** Excluir um lançamento importado devolve a parte dele no ajuste do saldo inicial. */
+    @Transaction
+    open suspend fun removeEntry(id: Long) {
+        releaseBalanceOf(id)
+        releaseAdjustmentOf(id)
+        deleteEntry(id)
+    }
+
     @Insert abstract suspend fun insertCapture(item: CaptureEntity): Long
     @Insert abstract suspend fun insertCaptures(items: List<CaptureEntity>)
     @Query("DELETE FROM source_record") abstract suspend fun clearCaptures()
@@ -113,7 +187,7 @@ abstract class FinanceDao {
     open suspend fun snapshot() =
         Snapshot(
             accounts(), cards(), categories(), entries(), splits(), history(), captures(),
-            commitments(), settlements(),
+            commitments(), settlements(), imports(), importItems(),
         )
 
     /** Cria o lançamento e liga as capturas; se uma já foi tratada, nada é gravado. */
@@ -152,6 +226,7 @@ abstract class FinanceDao {
     open suspend fun replaceAll(data: Snapshot) {
         // A ordem respeita as chaves estrangeiras; divisões e histórico saem junto com o lançamento.
         clearCaptures()
+        clearImports()
         clearCommitments()
         clearEntries()
         clearAccounts()
@@ -166,5 +241,7 @@ abstract class FinanceDao {
         insertCaptures(data.captures)
         insertCommitments(data.commitments)
         insertSettlements(data.settlements)
+        insertImports(data.imports)
+        insertImportItems(data.importItems)
     }
 }

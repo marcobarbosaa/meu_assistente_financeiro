@@ -70,7 +70,12 @@ private enum class Destination(
 class Navigator(val open: (String) -> Unit, val back: () -> Unit)
 
 @Composable
-fun AssistantApp(viewModel: MainViewModel, security: SecuritySettings, onPickBackup: () -> Unit) {
+fun AssistantApp(
+    viewModel: MainViewModel,
+    security: SecuritySettings,
+    onPickBackup: () -> Unit,
+    onPickStatement: () -> Unit,
+) {
     var stack by rememberSaveable { mutableStateOf(arrayListOf(Destination.Home.route)) }
     val saved = rememberSaveableStateHolder()
     val route = stack.last()
@@ -119,7 +124,7 @@ fun AssistantApp(viewModel: MainViewModel, security: SecuritySettings, onPickBac
                 DataState.Loading -> Unit
                 is DataState.Failed -> Screen(title = "Dados indisponíveis") { Muted(data.message) }
                 is DataState.Ready -> saved.SaveableStateProvider(route) {
-                    Route(route, data.ledger, viewModel, security, navigator, onPickBackup)
+                    Route(route, data.ledger, viewModel, security, navigator, onPickBackup, onPickStatement)
                 }
             }
         }

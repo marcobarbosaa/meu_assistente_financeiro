@@ -102,6 +102,18 @@ class BackupCodec(private val iterations: Int = 600_000) {
         val commitments = ledger.commitments.map { it.id }.toSet()
         val settled = ledger.settlements.map { it.commitmentId to it.month }
         val payments = ledger.settlements.mapNotNull { it.transactionId }
+        val accounts = ledger.accounts.map { it.id }.toSet()
+        val cards = ledger.cards.map { it.id }.toSet()
+        val batches = ledger.imports.map { it.id }.toSet()
+        val lines = ledger.importItems.map { it.batchId to it.key }
+        val importsOk = unique(ledger.imports.map { it.id }) &&
+            ledger.imports.all {
+                (it.accountId == null || it.accountId in accounts) && (it.cardId == null || it.cardId in cards) &&
+                    it.openingAdjustment.withinLimit
+            } &&
+            lines.size == lines.toSet().size &&
+            ledger.importItems.all { it.batchId in batches && it.transactionId in transactions }
+        if (!importsOk) return false
         return unique(ledger.commitments.map { it.id }) &&
             ledger.commitments.all { it.validate().isEmpty() } &&
             settled.size == settled.toSet().size &&
@@ -130,8 +142,8 @@ class BackupCodec(private val iterations: Int = 600_000) {
 
     private companion object {
         val MAGIC = "AFBK".encodeToByteArray()
-        // 2: capturas. 3: contas a pagar e parcelas. Os formatos anteriores continuam sendo lidos.
-        const val VERSION: Byte = 3
+        // 2: capturas. 3: contas a pagar e parcelas. 4: importações. Os anteriores continuam sendo lidos.
+        const val VERSION: Byte = 4
         const val SALT_BYTES = 16
         const val IV_BYTES = 12
         const val KEY_BITS = 256

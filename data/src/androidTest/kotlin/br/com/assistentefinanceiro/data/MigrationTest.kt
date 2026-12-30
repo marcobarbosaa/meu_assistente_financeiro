@@ -75,4 +75,26 @@ class MigrationTest {
         }
         upgraded.close()
     }
+
+    @Test
+    fun phaseThreeDataSurvivesTheUpgrade() {
+        instrumentation.targetContext.deleteDatabase(NAME)
+        helper.createDatabase(NAME, 3).apply {
+            execSQL("INSERT INTO account (id, institution, name, openingBalanceCents) VALUES (1, 'inter', 'Conta', 500)")
+            execSQL(
+                "INSERT INTO entry (id, type, amountCents, date, description, accountId, notes, origin) " +
+                    "VALUES (1, 'EXPENSE', 100, '2026-12-15', 'Mercado', 1, '', 'MANUAL')",
+            )
+            close()
+        }
+
+        val upgraded = helper.runMigrationsAndValidate(NAME, 4, true)
+
+        upgraded.query("SELECT (SELECT COUNT(*) FROM entry), (SELECT COUNT(*) FROM import_batch)").use {
+            it.moveToFirst()
+            assertEquals(1, it.getInt(0))
+            assertEquals(0, it.getInt(1))
+        }
+        upgraded.close()
+    }
 }

@@ -2,6 +2,13 @@ package br.com.assistentefinanceiro.data
 
 import br.com.assistentefinanceiro.domain.backup.BackupCodec
 import br.com.assistentefinanceiro.domain.backup.BackupData
+import br.com.assistentefinanceiro.domain.importing.ImportPlan
+import br.com.assistentefinanceiro.domain.importing.ImportTarget
+import br.com.assistentefinanceiro.domain.importing.balanceChange
+import br.com.assistentefinanceiro.domain.importing.decodeTransaction
+import br.com.assistentefinanceiro.domain.importing.encodeTransaction
+import br.com.assistentefinanceiro.domain.model.ImportBatch
+import br.com.assistentefinanceiro.domain.model.ImportItem
 import br.com.assistentefinanceiro.domain.ledger.TransactionError
 import br.com.assistentefinanceiro.domain.ledger.changesBetween
 import br.com.assistentefinanceiro.domain.ledger.isRepeat
@@ -43,7 +50,7 @@ class FinanceRepository(
     private val writes = Mutex()
 
     val ledger: Flow<Ledger> = db.invalidationTracker
-        .createFlow("account", "card", "category", "entry", "split", "source_record", "commitment", "settlement")
+        .createFlow("account", "card", "category", "entry", "split", "source_record", "commitment", "settlement", "import_batch", "import_item")
         .map { dao.snapshot().toLedger() }
 
     suspend fun save(account: Account): Long = writes.withLock {
@@ -153,10 +160,74 @@ class FinanceRepository(
         check(type == expected) { "Esta conta só é resolvida por um lançamento de ${expected.label.lowercase()}." }
     }
 
+    /** Grava o que foi escolhido na prévia. [keepBalance] ajusta o saldo inicial para o atual não mudar. */
+    suspend fun import(batch: ImportBatch, plan: ImportPlan, keepBalance: Boolean, today: LocalDate): Long =
+        writes.withLock {
+            val book = dao.snapshot().toLedger()
+            require(plan.create.isNotEmpty() || plan.convert.isNotEmpty() || plan.link.isNotEmpty())
+            val target = ImportTarget(batch.accountId, batch.cardId)
+            val batches = book.imports.filter { it.accountId == batch.accountId && it.cardId == batch.cardId }
+                .map { it.id }.toSet()
+            val known = book.importItems.filter { it.batchId in batches }.map { it.key }.toSet()
+            val keys = plan.create.map { it.first } + plan.convert.map { it.first } + plan.link.map { it.first }
+            check(keys.none { it in known }) { "Estas linhas já foram importadas." }
+
+            // Quanto cada lançamento mexeria no saldo, para devolver se ele for excluído depois.
+            fun adjustment(item: Transaction, converted: Boolean): Long {
+                if (!keepBalance) return 0
+                val one = listOf("" to item)
+                val alone = if (converted) ImportPlan(emptyList(), emptyList(), one) else ImportPlan(one, emptyList(), emptyList())
+                return -book.balanceChange(alone, target, today).cents
+            }
+            val created = plan.create.map { (key, item) ->
+                ImportedEntry(
+                    key, item.toEntity(), splitsOf(item), changes(book, item), previous = null,
+                    adjustmentCents = adjustment(item, converted = false),
+                )
+            }
+            val converted = plan.convert.map { (key, item) ->
+                val before = checkNotNull(book.transactions.firstOrNull { it.id == item.id }) {
+                    "Um lançamento mudou. Abra o arquivo de novo."
+                }
+                ImportedEntry(
+                    key, item.toEntity(), splitsOf(item), changes(book, item), encodeTransaction(before),
+                    adjustment(item, converted = true),
+                )
+            }
+            val links = plan.link.map { (key, id) -> ImportItemEntity(0, key, id, created = false, previous = null) }
+            val entries = created + converted
+            val total = Money(entries.sumOf { it.adjustmentCents })
+            dao.writeImport(batch.copy(id = 0, openingAdjustment = total).toEntity(), entries, links)
+        }
+
+    /** Exclui o que a importação criou e devolve como era o que ela mudou. */
+    suspend fun undoImport(batchId: Long) = writes.withLock {
+        val book = dao.snapshot().toLedger()
+        val batch = checkNotNull(book.imports.firstOrNull { it.id == batchId }) { "Importação não encontrada." }
+        val items = book.importItems.filter { it.batchId == batchId }
+        val changed = items.filter { it.created || it.previous != null }.map { it.transactionId }.toSet()
+        val later = book.importItems.firstOrNull { it.batchId > batchId && it.transactionId in changed }
+        check(later == null) {
+            val name = book.imports.first { it.id == later?.batchId }.fileName
+            "Desfaça antes a importação de $name, que usa os mesmos lançamentos."
+        }
+        val categories = book.categories.map { it.id }.toSet()
+        val restore = items.mapNotNull { item ->
+            val previous = item.previous ?: return@mapNotNull null
+            // A categoria pode ter sido excluída depois da importação.
+            val before = previous.copy(
+                categoryId = previous.categoryId?.takeIf { it in categories },
+                splits = previous.splits.map { part -> part.copy(categoryId = part.categoryId?.takeIf { it in categories }) },
+            )
+            ImportedEntry(item.key, before.toEntity(), splitsOf(before), changes(book, before), previous = null)
+        }
+        dao.undoImport(batch.toEntity(), items.filter { it.created }.map { it.transactionId }, restore)
+    }
+
     suspend fun history(transactionId: Long): List<HistoryEntry> =
         dao.historyOf(transactionId).map { it.toModel() }
 
-    suspend fun deleteTransaction(id: Long) = writes.withLock { dao.deleteEntry(id) }
+    suspend fun deleteTransaction(id: Long) = writes.withLock { dao.removeEntry(id) }
 
     /** `false` quando há lançamentos usando a conta; nesse caso nada muda. */
     suspend fun deleteAccount(id: Long): Boolean = writes.withLock { dao.deleteAccountIfUnused(id) }
@@ -185,6 +256,12 @@ private fun Commitment.toEntity() = CommitmentEntity(
 )
 
 private fun Card.toEntity() = CardEntity(id, institutionId, name, limit?.cents, closingDay, dueDay)
+
+private fun ImportBatch.toEntity() =
+    ImportBatchEntity(id, importedAt, fileName, accountId, cardId, openingAdjustment.cents)
+
+private fun ImportItem.toEntity() =
+    ImportItemEntity(batchId, key, transactionId, created, previous?.let(::encodeTransaction), adjustment.cents)
 
 private fun Transaction.toEntity() = EntryEntity(
     id, type.name, amount.cents, date.toString(), description,
@@ -243,6 +320,15 @@ private fun Snapshot.toLedger(): Ledger {
         settlements = settlements.map {
             Settlement(it.commitmentId, YearMonth.parse(it.month), it.transactionId)
         },
+        imports = imports.map {
+            ImportBatch(it.id, it.importedAt, it.fileName, it.accountId, it.cardId, Money(it.openingAdjustmentCents))
+        },
+        importItems = importItems.map {
+            ImportItem(
+                it.batchId, it.transactionId, it.itemKey, it.created, it.previous?.let(::decodeTransaction),
+                Money(it.adjustmentCents),
+            )
+        },
     )
 }
 
@@ -258,4 +344,6 @@ private fun BackupData.toSnapshot() = Snapshot(
     captures = ledger.captures.map { it.toEntity() },
     commitments = ledger.commitments.map { it.toEntity() },
     settlements = ledger.settlements.map { SettlementEntity(it.commitmentId, it.month.toString(), it.transactionId) },
+    imports = ledger.imports.map { it.toEntity() },
+    importItems = ledger.importItems.map { it.toEntity() },
 )

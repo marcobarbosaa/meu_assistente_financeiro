@@ -21,8 +21,14 @@ documentos atualizados. A seguinte só começa depois disso.
   - Ficou para depois: hachura do estado "estimado" (hoje só o texto); aviso de
     capturas pendentes no saldo livre (estado "incompleto"); confirmação em
     "Reabrir"; aviso ao cadastrar primeiro vencimento no passado.
-- [ ] **4. Importação**: CSV e OFX, depois XLSX e PDF, prévia, duplicidades,
-  histórico e desfazer.
+- [ ] **4. Importação**
+  - [x] CSV e OFX, prévia, duplicidades, histórico e desfazer.
+  - [ ] XLSX.
+  - [ ] PDF: depende de arquivos reais e de aprovar uma biblioteca nova.
+  - Ficou para depois: corrigir tipo da linha na própria prévia; escolher a
+    linha de cabeçalho do CSV; escolher a conta num OFX com várias (hoje é
+    recusado); recalcular o ajuste de "manter o saldo" quando o valor é editado;
+    mensagem própria se a conta original de um lançamento convertido foi excluída.
 - [ ] **5. Contas a pagar**: boletos (linha digitável, código de barras, PDF,
   imagem, dígitos verificadores), pagamento assistido, calendário, recorrências
   e assinaturas, alertas.

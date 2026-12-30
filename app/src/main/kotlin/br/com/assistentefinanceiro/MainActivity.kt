@@ -28,6 +28,10 @@ class MainActivity : ComponentActivity() {
     private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.readBackup(uri)
     }
+    private val openStatement = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.readStatement(uri)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -54,8 +58,15 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     saved.SaveableStateProvider("app") {
-                        AssistantApp(viewModel, security, onPickBackup = { openBackup.launch(arrayOf("*/*")) })
-                    }                }
+                        AssistantApp(
+                            viewModel,
+                            security,
+                            onPickBackup = { openBackup.launch(arrayOf("*/*")) },
+                            // Bancos não concordam no tipo MIME de OFX e CSV.
+                            onPickStatement = { openStatement.launch(arrayOf("*/*")) },
+                        )
+                    }
+                }
             }
         }
     }

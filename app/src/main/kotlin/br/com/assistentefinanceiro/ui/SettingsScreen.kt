@@ -50,6 +50,9 @@ fun SettingsScreen(
         ListRow("Cartões", onClick = { navigator.open("cards") })
         ListRow("Categorias", onClick = { navigator.open("categories") })
 
+        Section("Importação")
+        ListRow("Importar extrato ou fatura", "OFX ou CSV", onClick = { navigator.open("import") })
+
         Section("Captura")
         ListRow("Captura de notificações", onClick = { navigator.open("capture") })
 
