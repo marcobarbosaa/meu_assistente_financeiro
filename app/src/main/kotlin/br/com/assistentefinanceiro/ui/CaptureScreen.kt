@@ -85,7 +85,11 @@ fun CaptureScreen(ledger: Ledger, viewModel: MainViewModel, navigator: Navigator
             val enabled = remember(changed) { settings.isEnabled(institution) }
             SwitchRow(
                 title = institution.label,
-                subtitle = if (enabled) "Capturando" else "Desligada",
+                subtitle = when {
+                    !enabled -> "Desligada"
+                    granted -> "Capturando"
+                    else -> "Aguardando acesso"
+                },
                 checked = enabled,
             ) {
                 settings.setEnabled(institution, it)

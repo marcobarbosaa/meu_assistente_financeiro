@@ -170,7 +170,8 @@ fun TransactionFormScreen(
         Field("Valor (R$)", amount, { amount = it }, keyboard = KeyboardType.Decimal)
         PickerField("Data", LocalDate.parse(date).format(Day)) { pickingDate = true }
         Field("Descrição", description, { description = it })
-        SelectField(if (type == TransactionType.INCOME) "Entrou em" else "Saiu de", sources, from) { source = it }
+        val comesIn = type == TransactionType.INCOME || type == TransactionType.REFUND
+        SelectField(if (comesIn) "Entrou em" else "Saiu de", sources, from) { source = it }
         if (destinations.isNotEmpty()) {
             SelectField("Para", destinations, to) { destination = it }
         }

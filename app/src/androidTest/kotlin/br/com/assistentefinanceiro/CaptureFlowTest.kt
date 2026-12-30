@@ -1,6 +1,5 @@
 package br.com.assistentefinanceiro
 
-import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -10,7 +9,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import br.com.assistentefinanceiro.capture.CaptureSettings
 import br.com.assistentefinanceiro.domain.capture.BankPackages
 import br.com.assistentefinanceiro.domain.capture.DiscardReason
@@ -26,16 +24,6 @@ import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-
-private const val LISTENER =
-    "br.com.assistentefinanceiro/br.com.assistentefinanceiro.capture.BankNotificationListener"
-
-// O `sh` é necessário para as aspas: executeShellCommand separa o comando em cada espaço.
-private fun shell(command: String): String {
-    val (output, input) = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommandRw("sh")
-    ParcelFileDescriptor.AutoCloseOutputStream(input).use { it.write("$command\n".toByteArray()) }
-    return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes().decodeToString() }
-}
 
 /** As notificações de uma execução anterior continuam na barra e seriam lidas na conexão. */
 private fun clearOldNotifications() = shell("cmd notification list").lines()
