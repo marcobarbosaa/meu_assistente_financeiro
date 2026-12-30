@@ -3,6 +3,9 @@ package br.com.assistentefinanceiro.domain.backup
 import br.com.assistentefinanceiro.domain.expense
 import br.com.assistentefinanceiro.domain.ledger
 import br.com.assistentefinanceiro.domain.ledger.capture
+import br.com.assistentefinanceiro.domain.model.Commitment
+import br.com.assistentefinanceiro.domain.model.Settlement
+import br.com.assistentefinanceiro.domain.today
 import br.com.assistentefinanceiro.domain.model.HistoryEntry
 import br.com.assistentefinanceiro.domain.model.Split
 import br.com.assistentefinanceiro.domain.money.Money
@@ -10,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import java.time.YearMonth
 
 class BackupCodecTest {
     private val password = "senha correta".toCharArray()
@@ -88,6 +92,44 @@ class BackupCodecTest {
 
         assertEquals(BackupProblem.INVALID_CONTENT, problem(codec.encrypt(broken, password)))
     }
+
+    @Test
+    fun `bills, settlements and installments go and come back`() {
+        val purchase = expense(id = 1, accountId = null, cardId = 1).copy(installments = 3, paidInstallments = 1)
+        val book = ledger(purchase).copy(
+            commitments = listOf(bill(id = 1)),
+            settlements = listOf(Settlement(1, YearMonth.of(2026, 12), 1)),
+        )
+        val data = BackupData(book, emptyList())
+
+        assertEquals(data, codec.decrypt(codec.encrypt(data, password), password))
+    }
+
+    @Test
+    fun `bills that the app would not accept are refused`() {
+        val orphan = ledger().copy(settlements = listOf(Settlement(9, YearMonth.of(2026, 12))))
+        val noEntry = ledger().copy(
+            commitments = listOf(bill(id = 1)),
+            settlements = listOf(Settlement(1, YearMonth.of(2026, 12), 9)),
+        )
+        val negative = ledger().copy(commitments = listOf(bill(id = 1).copy(amount = Money(-1))))
+        val twice = ledger().copy(commitments = listOf(bill(id = 1), bill(id = 1)))
+
+        for (bad in listOf(orphan, noEntry, negative, twice)) {
+            assertEquals(BackupProblem.INVALID_CONTENT, problem(codec.encrypt(BackupData(bad, emptyList()), password)))
+        }
+    }
+
+    @Test
+    fun `cards with impossible days are refused`() {
+        val base = ledger()
+        val broken = base.copy(cards = base.cards.map { it.copy(closingDay = 0) })
+
+        assertEquals(BackupProblem.INVALID_CONTENT, problem(codec.encrypt(BackupData(broken, emptyList()), password)))
+    }
+
+    private fun bill(id: Long) =
+        Commitment(id = id, description = "Internet", amount = Money(10_000), firstDue = today, monthly = true)
 
     @Test
     fun `a backup made by the previous version still restores`() {

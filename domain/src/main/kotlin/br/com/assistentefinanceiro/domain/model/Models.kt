@@ -8,6 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import java.time.LocalDate
+import java.time.YearMonth
 
 object LocalDateSerializer : KSerializer<LocalDate> {
     override val descriptor = PrimitiveSerialDescriptor("LocalDate", PrimitiveKind.STRING)
@@ -35,6 +36,8 @@ data class Account(
     val institutionId: String,
     val name: String,
     val openingBalance: Money,
+    /** Desligado para dinheiro guardado, que não deve parecer disponível. */
+    val inFreeBalance: Boolean = true,
 )
 
 @Serializable
@@ -85,6 +88,12 @@ data class Transaction(
     val splits: List<Split> = emptyList(),
     val notes: String = "",
     val origin: Origin = Origin.MANUAL,
+    /** Parcelas de uma compra no cartão. */
+    val installments: Int = 1,
+    /** Quantas já tinham sido pagas quando a compra foi registrada. */
+    val paidInstallments: Int = 0,
+    /** No pagamento de fatura: a última fatura que ele quita, identificada pelo mês de fechamento. */
+    @Serializable(YearMonthSerializer::class) val invoice: YearMonth? = null,
 )
 
 @Serializable
@@ -120,6 +129,41 @@ data class CaptureRecord(
     val pending: Boolean get() = !ignored && transactionId == null
 }
 
+object YearMonthSerializer : KSerializer<YearMonth> {
+    override val descriptor = PrimitiveSerialDescriptor("YearMonth", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: YearMonth) = encoder.encodeString(value.toString())
+
+    override fun deserialize(decoder: Decoder): YearMonth = YearMonth.parse(decoder.decodeString())
+}
+
+enum class CommitmentKind(val label: String) {
+    PAYABLE("A pagar"),
+    RECEIVABLE("A receber"),
+}
+
+/** Conta a pagar ou recebimento previsto, uma vez ou todo mês. */
+@Serializable
+data class Commitment(
+    val id: Long = 0,
+    val kind: CommitmentKind = CommitmentKind.PAYABLE,
+    val description: String,
+    val amount: Money,
+    @Serializable(LocalDateSerializer::class) val firstDue: LocalDate,
+    val monthly: Boolean = false,
+    @Serializable(LocalDateSerializer::class) val lastDue: LocalDate? = null,
+    /** O valor varia; totais que o incluem são estimativas. */
+    val estimated: Boolean = false,
+)
+
+/** Um mês de um compromisso já resolvido, com ou sem lançamento ligado. */
+@Serializable
+data class Settlement(
+    val commitmentId: Long,
+    @Serializable(YearMonthSerializer::class) val month: YearMonth,
+    val transactionId: Long? = null,
+)
+
 /** Retrato dos dados do usuário; os cálculos são funções sobre ele. */
 @Serializable
 data class Ledger(
@@ -128,4 +172,6 @@ data class Ledger(
     val categories: List<Category> = emptyList(),
     val transactions: List<Transaction> = emptyList(),
     val captures: List<CaptureRecord> = emptyList(),
+    val commitments: List<Commitment> = emptyList(),
+    val settlements: List<Settlement> = emptyList(),
 )

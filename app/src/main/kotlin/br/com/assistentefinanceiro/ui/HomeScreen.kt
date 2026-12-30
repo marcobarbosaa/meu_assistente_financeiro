@@ -2,7 +2,6 @@ package br.com.assistentefinanceiro.ui
 
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -13,10 +12,8 @@ import br.com.assistentefinanceiro.domain.ledger.balanceOf
 import br.com.assistentefinanceiro.domain.ledger.monthSummary
 import br.com.assistentefinanceiro.domain.ledger.outstandingOf
 import br.com.assistentefinanceiro.domain.ledger.search
-import br.com.assistentefinanceiro.domain.ledger.totalBalance
 import br.com.assistentefinanceiro.domain.model.Institution
 import br.com.assistentefinanceiro.domain.model.Ledger
-import br.com.assistentefinanceiro.domain.money.Money
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -49,13 +46,7 @@ fun HomeScreen(ledger: Ledger, navigator: Navigator) {
             return@Screen
         }
 
-        val balance = ledger.totalBalance(today)
-        Muted("Saldo nas contas")
-        Text(
-            balance.format(),
-            style = MaterialTheme.typography.displayMedium,
-            color = if (balance < Money(0)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-        )
+        FreeBalanceSection(ledger, today, navigator)
 
         val summary = ledger.monthSummary(YearMonth.from(today))
         Section("No mês")
@@ -85,7 +76,7 @@ fun HomeScreen(ledger: Ledger, navigator: Navigator) {
                     subtitle = available?.let { "Limite disponível estimado ${it.format()}" }
                         ?: "Limite não informado",
                     value = ledger.outstandingOf(card.id, today).format(),
-                    onClick = { navigator.open("card/${card.id}") },
+                    onClick = { navigator.open("invoices/${card.id}") },
                 )
             }
         }

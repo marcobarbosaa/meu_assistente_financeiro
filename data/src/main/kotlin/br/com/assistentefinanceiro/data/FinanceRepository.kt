@@ -10,13 +10,17 @@ import br.com.assistentefinanceiro.domain.model.Account
 import br.com.assistentefinanceiro.domain.model.CaptureRecord
 import br.com.assistentefinanceiro.domain.model.Card
 import br.com.assistentefinanceiro.domain.model.Category
+import br.com.assistentefinanceiro.domain.model.Commitment
+import br.com.assistentefinanceiro.domain.model.CommitmentKind
 import br.com.assistentefinanceiro.domain.model.HistoryEntry
 import br.com.assistentefinanceiro.domain.model.Ledger
 import br.com.assistentefinanceiro.domain.model.Origin
+import br.com.assistentefinanceiro.domain.model.Settlement
 import br.com.assistentefinanceiro.domain.model.Split
 import br.com.assistentefinanceiro.domain.model.Transaction
 import br.com.assistentefinanceiro.domain.model.TransactionType
 import br.com.assistentefinanceiro.domain.money.Money
+import br.com.assistentefinanceiro.domain.planning.validate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -24,6 +28,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.YearMonth
 
 class InvalidTransactionException(val errors: List<TransactionError>) :
     RuntimeException(errors.joinToString(" ") { it.message })
@@ -38,7 +43,7 @@ class FinanceRepository(
     private val writes = Mutex()
 
     val ledger: Flow<Ledger> = db.invalidationTracker
-        .createFlow("account", "card", "category", "entry", "split", "source_record")
+        .createFlow("account", "card", "category", "entry", "split", "source_record", "commitment", "settlement")
         .map { dao.snapshot().toLedger() }
 
     suspend fun save(account: Account): Long = writes.withLock {
@@ -100,6 +105,54 @@ class FinanceRepository(
 
     suspend fun ignoreCapture(captureId: Long) = writes.withLock { dao.ignoreCapture(captureId) }
 
+    suspend fun save(commitment: Commitment): Long = writes.withLock {
+        val errors = commitment.validate()
+        require(errors.isEmpty()) { errors.joinToString(" ") { it.message } }
+        val previous = dao.commitments().firstOrNull { it.id == commitment.id }
+        if (previous != null && previous.kind != commitment.kind.name) dao.clearSettlementsOf(commitment.id)
+        dao.upsert(commitment.toEntity()).takeIf { commitment.id == 0L } ?: commitment.id
+    }
+
+    suspend fun deleteCommitment(id: Long) = writes.withLock { dao.deleteCommitment(id) }
+
+    /** Registra o pagamento (ou recebimento) de um mês que ainda está em aberto. */
+    suspend fun pay(commitmentId: Long, month: YearMonth, transaction: Transaction): Long = writes.withLock {
+        require(transaction.id == 0L)
+        val book = dao.snapshot().toLedger()
+        book.checkOpen(commitmentId, month)
+        book.checkKind(commitmentId, transaction.type)
+        dao.pay(commitmentId, month.toString(), transaction.toEntity(), splitsOf(transaction), changes(book, transaction))
+    }
+
+    /** Resolve o mês com um lançamento que já existe, ou sem lançamento nenhum. */
+    suspend fun settle(commitmentId: Long, month: YearMonth, transactionId: Long?) = writes.withLock {
+        val book = dao.snapshot().toLedger()
+        book.checkOpen(commitmentId, month)
+        check(transactionId == null || book.settlements.none { it.transactionId == transactionId }) {
+            "Este lançamento já paga outra conta."
+        }
+        book.transactions.firstOrNull { it.id == transactionId }?.let { book.checkKind(commitmentId, it.type) }
+        dao.insertSettlement(SettlementEntity(commitmentId, month.toString(), transactionId))
+    }
+
+    suspend fun unsettle(commitmentId: Long, month: YearMonth) = writes.withLock {
+        dao.deleteSettlement(commitmentId, month.toString())
+    }
+
+    private fun Ledger.checkOpen(commitmentId: Long, month: YearMonth) {
+        check(commitments.any { it.id == commitmentId }) { "Conta não encontrada." }
+        val done = settlements.any { it.commitmentId == commitmentId && it.month == month }
+        check(!done) { "Este vencimento já foi resolvido." }
+    }
+
+    private fun Ledger.checkKind(commitmentId: Long, type: TransactionType) {
+        val expected = when (commitments.first { it.id == commitmentId }.kind) {
+            CommitmentKind.PAYABLE -> TransactionType.EXPENSE
+            CommitmentKind.RECEIVABLE -> TransactionType.INCOME
+        }
+        check(type == expected) { "Esta conta só é resolvida por um lançamento de ${expected.label.lowercase()}." }
+    }
+
     suspend fun history(transactionId: Long): List<HistoryEntry> =
         dao.historyOf(transactionId).map { it.toModel() }
 
@@ -124,13 +177,19 @@ class FinanceRepository(
     }
 }
 
-private fun Account.toEntity() = AccountEntity(id, institutionId, name, openingBalance.cents)
+private fun Account.toEntity() =
+    AccountEntity(id, institutionId, name, openingBalance.cents, inFreeBalance)
+
+private fun Commitment.toEntity() = CommitmentEntity(
+    id, kind.name, description, amount.cents, firstDue.toString(), monthly, lastDue?.toString(), estimated,
+)
 
 private fun Card.toEntity() = CardEntity(id, institutionId, name, limit?.cents, closingDay, dueDay)
 
 private fun Transaction.toEntity() = EntryEntity(
     id, type.name, amount.cents, date.toString(), description,
-    accountId, cardId, toAccountId, categoryId, notes, origin.name,
+    accountId, cardId, toAccountId, categoryId, notes, origin.name, installments, paidInstallments,
+    invoice?.toString(),
 )
 
 private fun CaptureRecord.toEntity() = CaptureEntity(
@@ -148,7 +207,9 @@ private fun HistoryEntity.toModel() = HistoryEntry(entryId, changedAt, field, ol
 private fun Snapshot.toLedger(): Ledger {
     val splitsByEntry = splits.groupBy { it.entryId }
     return Ledger(
-        accounts = accounts.map { Account(it.id, it.institution, it.name, Money(it.openingBalanceCents)) },
+        accounts = accounts.map {
+            Account(it.id, it.institution, it.name, Money(it.openingBalanceCents), it.inFreeBalance)
+        },
         cards = cards.map {
             Card(it.id, it.institution, it.name, it.limitCents?.let(::Money), it.closingDay, it.dueDay)
         },
@@ -167,9 +228,21 @@ private fun Snapshot.toLedger(): Ledger {
                 splits = splitsByEntry[entry.id].orEmpty().map { Split(it.categoryId, Money(it.amountCents)) },
                 notes = entry.notes,
                 origin = Origin.valueOf(entry.origin),
+                installments = entry.installments,
+                paidInstallments = entry.paidInstallments,
+                invoice = entry.invoice?.let(YearMonth::parse),
             )
         },
         captures = captures.map { it.toModel() },
+        commitments = commitments.map {
+            Commitment(
+                it.id, CommitmentKind.valueOf(it.kind), it.description, Money(it.amountCents),
+                LocalDate.parse(it.firstDue), it.monthly, it.lastDue?.let(LocalDate::parse), it.estimated,
+            )
+        },
+        settlements = settlements.map {
+            Settlement(it.commitmentId, YearMonth.parse(it.month), it.transactionId)
+        },
     )
 }
 
@@ -183,4 +256,6 @@ private fun BackupData.toSnapshot() = Snapshot(
     },
     history = history.map { HistoryEntity(0, it.transactionId, it.changedAt, it.field, it.before, it.after) },
     captures = ledger.captures.map { it.toEntity() },
+    commitments = ledger.commitments.map { it.toEntity() },
+    settlements = ledger.settlements.map { SettlementEntity(it.commitmentId, it.month.toString(), it.transactionId) },
 )

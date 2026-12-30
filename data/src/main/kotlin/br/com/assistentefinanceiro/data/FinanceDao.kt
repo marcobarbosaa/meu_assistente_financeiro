@@ -15,6 +15,8 @@ data class Snapshot(
     val splits: List<SplitEntity>,
     val history: List<HistoryEntity>,
     val captures: List<CaptureEntity>,
+    val commitments: List<CommitmentEntity>,
+    val settlements: List<SettlementEntity>,
 )
 
 @Dao
@@ -26,6 +28,44 @@ abstract class FinanceDao {
     @Query("SELECT * FROM split ORDER BY id") abstract suspend fun splits(): List<SplitEntity>
     @Query("SELECT * FROM history ORDER BY id") abstract suspend fun history(): List<HistoryEntity>
     @Query("SELECT * FROM source_record ORDER BY id") abstract suspend fun captures(): List<CaptureEntity>
+
+    @Query("SELECT * FROM commitment ORDER BY id") abstract suspend fun commitments(): List<CommitmentEntity>
+
+    @Query("SELECT * FROM settlement ORDER BY commitmentId, month")
+    abstract suspend fun settlements(): List<SettlementEntity>
+
+    @Upsert abstract suspend fun upsert(commitment: CommitmentEntity): Long
+    @Insert abstract suspend fun insertCommitments(items: List<CommitmentEntity>)
+    @Insert abstract suspend fun insertSettlement(item: SettlementEntity)
+    @Insert abstract suspend fun insertSettlements(items: List<SettlementEntity>)
+    @Query("DELETE FROM commitment WHERE id = :id") abstract suspend fun deleteCommitment(id: Long)
+    @Query("DELETE FROM commitment") abstract suspend fun clearCommitments()
+    @Query("DELETE FROM settlement WHERE commitmentId = :commitmentId AND month = :month")
+    abstract suspend fun deleteSettlement(commitmentId: Long, month: String)
+
+    /** Cria o lançamento e resolve o mês, tudo ou nada. */
+    @Transaction
+    open suspend fun pay(
+        commitmentId: Long,
+        month: String,
+        entry: EntryEntity,
+        splits: List<SplitEntity>,
+        changes: List<HistoryEntity>,
+    ): Long {
+        val id = saveEntry(entry, splits, changes)
+        insertSettlement(SettlementEntity(commitmentId, month, id))
+        return id
+    }
+
+    @Query("DELETE FROM settlement WHERE commitmentId = :commitmentId")
+    abstract suspend fun clearSettlementsOf(commitmentId: Long)
+
+    /** Um lançamento que deixou de ser pagamento (ou recebimento) não segura a conta resolvida. */
+    @Query(
+        "DELETE FROM settlement WHERE transactionId = :entryId AND commitmentId IN (SELECT id FROM commitment " +
+            "WHERE (kind = 'PAYABLE' AND :type != 'EXPENSE') OR (kind = 'RECEIVABLE' AND :type != 'INCOME'))",
+    )
+    abstract suspend fun reopenMismatched(entryId: Long, type: String)
 
     @Insert abstract suspend fun insertCapture(item: CaptureEntity): Long
     @Insert abstract suspend fun insertCaptures(items: List<CaptureEntity>)
@@ -71,7 +111,10 @@ abstract class FinanceDao {
 
     @Transaction
     open suspend fun snapshot() =
-        Snapshot(accounts(), cards(), categories(), entries(), splits(), history(), captures())
+        Snapshot(
+            accounts(), cards(), categories(), entries(), splits(), history(), captures(),
+            commitments(), settlements(),
+        )
 
     /** Cria o lançamento e liga as capturas; se uma já foi tratada, nada é gravado. */
     @Transaction
@@ -93,6 +136,7 @@ abstract class FinanceDao {
         deleteSplits(id)
         insertSplits(splits.map { it.copy(entryId = id) })
         insertHistory(changes)
+        reopenMismatched(id, entry.type)
         return id
     }
 
@@ -108,6 +152,7 @@ abstract class FinanceDao {
     open suspend fun replaceAll(data: Snapshot) {
         // A ordem respeita as chaves estrangeiras; divisões e histórico saem junto com o lançamento.
         clearCaptures()
+        clearCommitments()
         clearEntries()
         clearAccounts()
         clearCards()
@@ -119,5 +164,7 @@ abstract class FinanceDao {
         insertSplits(data.splits)
         insertHistory(data.history)
         insertCaptures(data.captures)
+        insertCommitments(data.commitments)
+        insertSettlements(data.settlements)
     }
 }

@@ -23,6 +23,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import br.com.assistentefinanceiro.MainViewModel
+import br.com.assistentefinanceiro.domain.ledger.MAX_INSTALLMENTS
+import br.com.assistentefinanceiro.domain.ledger.invoiceMonthOf
+import br.com.assistentefinanceiro.domain.ledger.invoicesOf
+import br.com.assistentefinanceiro.domain.ledger.lastClosedAt
+import br.com.assistentefinanceiro.domain.ledger.suggestedInvoice
+import br.com.assistentefinanceiro.domain.planning.Occurrence
 import br.com.assistentefinanceiro.domain.ledger.validate
 import br.com.assistentefinanceiro.domain.model.HistoryEntry
 import br.com.assistentefinanceiro.domain.model.Institution
@@ -34,6 +40,7 @@ import br.com.assistentefinanceiro.domain.model.TransactionType
 import br.com.assistentefinanceiro.domain.money.Money
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -65,6 +72,8 @@ fun TransactionFormScreen(
     /** Capturas que este lançamento confirma, e o que elas permitem preencher. */
     captureIds: List<Long> = emptyList(),
     suggestion: Transaction? = null,
+    /** Vencimento que este lançamento paga. */
+    settles: Occurrence? = null,
 ) {
     val original = remember(id) { ledger.transactions.firstOrNull { it.id == id } }
     // A sugestão vale mais que o gravado: é como um lançamento vira transferência.
@@ -87,7 +96,10 @@ fun TransactionFormScreen(
     var type by rememberSaveable { mutableStateOf(initial?.type ?: TransactionType.EXPENSE) }
     // Sem tipo reconhecido na notificação, nada é presumido.
     var typeChosen by rememberSaveable { mutableStateOf(captures.none { it.suggestedType == null }) }
-    var amount by rememberSaveable { mutableStateOf(initial?.amount?.editable() ?: "") }
+    var amount by rememberSaveable { mutableStateOf(initial?.amount?.takeIf { it > Money(0) }?.editable() ?: "") }
+    var installments by rememberSaveable { mutableStateOf(initial?.installments?.takeIf { it > 1 }?.toString() ?: "") }
+    var invoiceChoice by rememberSaveable { mutableStateOf("") }
+    var alreadyPaid by rememberSaveable { mutableStateOf(initial?.paidInstallments?.takeIf { it > 0 }?.toString() ?: "") }
     var date by rememberSaveable { mutableStateOf((initial?.date ?: LocalDate.now()).toString()) }
     var description by rememberSaveable { mutableStateOf(initial?.description ?: "") }
     var source by rememberSaveable { mutableStateOf(initialSource) }
@@ -127,6 +139,18 @@ fun TransactionFormScreen(
     val from = source.takeIf { key -> sources.any { it.first == key } }.orEmpty()
     val to = destination.takeIf { key -> destinations.any { it.first == key } }.orEmpty()
     val value = Money.parseBrl(amount)
+    val cardPurchase = type == TransactionType.EXPENSE && from.idOf("c") != null
+    val count = if (installments.isBlank()) 1 else installments.toIntOrNull() ?: 0
+    val paid = if (alreadyPaid.isBlank()) 0 else alreadyPaid.toIntOrNull() ?: -1
+    val paidCard = ledger.cards.firstOrNull { it.id == to.idOf("c") }.takeIf { type == TransactionType.CARD_PAYMENT }
+    val invoiceMonth = paidCard?.let { card ->
+        val day = LocalDate.parse(date)
+        invoiceChoice.takeIf { it.isNotEmpty() }?.let(YearMonth::parse)
+            ?: initial?.invoice
+            // Pagamento gravado sem fatura continua valendo o que valia.
+            ?: original?.let { card.lastClosedAt(it.date) }
+            ?: ledger.suggestedInvoice(card, day)
+    }
 
     val draft = Transaction(
         id = id,
@@ -145,6 +169,9 @@ fun TransactionFormScreen(
         },
         notes = notes.trim(),
         origin = initial?.origin ?: Origin.MANUAL,
+        installments = if (cardPurchase) count else 1,
+        paidInstallments = if (cardPurchase && count > 1) paid else 0,
+        invoice = invoiceMonth,
     )
     val errors = ledger.validate(draft)
 
@@ -174,6 +201,25 @@ fun TransactionFormScreen(
         SelectField(if (comesIn) "Entrou em" else "Saiu de", sources, from) { source = it }
         if (destinations.isNotEmpty()) {
             SelectField("Para", destinations, to) { destination = it }
+        }
+        if (paidCard != null && invoiceMonth != null) {
+            val day = LocalDate.parse(date)
+            val pending = ledger.invoicesOf(paidCard.id, day).filter { it.remaining > Money(0) }.map { it.month }
+            val months = pending + paidCard.lastClosedAt(day) + paidCard.invoiceMonthOf(day) + invoiceMonth
+            SelectField("Paga até a fatura de", months.distinct().sorted().map { it to invoiceName(it) }, invoiceMonth) {
+                invoiceChoice = it.toString()
+            }
+            if (invoiceMonth !in pending) Muted("Sem compras em aberto nesta fatura: confira o valor no banco.")
+        }
+        if (cardPurchase) {
+            Field("Parcelas", installments, { installments = it }, keyboard = KeyboardType.Number)
+            if (count > 1) {
+                Field("Pagas antes de registrar aqui", alreadyPaid, { alreadyPaid = it }, keyboard = KeyboardType.Number)
+                Muted("Não conte parcelas pagas por um pagamento de fatura já lançado no app.")
+                if (value != null && value > Money(0) && count <= MAX_INSTALLMENTS) {
+                    Muted("$count parcelas de ${value.split(count).last().format()}")
+                }
+            }
         }
 
         if (categorized) {
@@ -230,7 +276,11 @@ fun TransactionFormScreen(
                     attempted = true
                     if (typeChosen && errors.isEmpty()) {
                         viewModel.submit {
-                            if (captureIds.isEmpty()) save(draft) else confirmCapture(captureIds, draft)
+                            when {
+                                settles != null -> pay(settles.commitment.id, settles.month, draft)
+                                captureIds.isNotEmpty() -> confirmCapture(captureIds, draft)
+                                else -> save(draft)
+                            }
                         }
                     }
                 },
@@ -263,7 +313,10 @@ fun TransactionFormScreen(
     if (confirmingDelete) {
         ConfirmDialog(
             title = "Excluir lançamento?",
-            text = "Ele sai dos saldos e o histórico dele é apagado.",
+            text = "Ele sai dos saldos e o histórico dele é apagado." +
+                " A conta ligada a ele volta a ficar em aberto.".takeIf {
+                    ledger.settlements.any { it.transactionId == id }
+                }.orEmpty(),
             confirm = "Excluir",
             onConfirm = {
                 confirmingDelete = false
@@ -276,7 +329,7 @@ fun TransactionFormScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DayPicker(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+fun DayPicker(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
     // O seletor trabalha com a meia-noite em UTC.
     val state = rememberDatePickerState(initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
     DatePickerDialog(

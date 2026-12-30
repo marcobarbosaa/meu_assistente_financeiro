@@ -43,8 +43,11 @@ Princípio: **evidência separada de movimentação**.
   manual), com origem, lote, instituição, campos interpretados e confiança.
 - `transaction`: a movimentação canônica, ligada a uma ou mais evidências.
 - `transaction_split`, `transaction_history`: divisão por categoria e auditoria.
-- `account`, `card`, `invoice`, `installment_plan`.
-- `bill` (boleto/conta), `commitment`, `recurrence`, `subscription`.
+- `account`, `card`. Fatura e parcela não são gravadas: saem dos lançamentos
+  (`installments`, `paidInstallments` e, no pagamento, a fatura quitada).
+- `commitment` (conta a pagar ou a receber, uma vez ou todo mês) e `settlement`
+  (mês resolvido, com ou sem lançamento).
+- `bill` (boleto), `recurrence`, `subscription`: fase 5.
 - `budget`, `goal`, `goal_contribution`, `receivable`, `investment`.
 - `category`, `category_rule`, `import_batch`.
 
@@ -101,12 +104,24 @@ senha é aberto em memória e a senha não é salva.
 - Transferência entre contas próprias não é receita nem despesa.
 - Compra no crédito é despesa na data da compra; pagar a fatura é transferência.
 - Boleto aberto no banco não é pago. Exige evidência.
-- Saldo livre = saldo registrado das contas líquidas − faturas do horizonte −
-  contas e boletos pendentes − parcelas fora de fatura − reservas de metas
-  (+ recebimentos previstos, se ativado).
+- Saldo livre = saldo das contas marcadas para contar − faturas − contas a
+  pagar até o fim do período (inclusive atrasadas) − lançamentos agendados
+  (+ recebimentos previstos, se ativado). Reservas de metas entram na fase 6.
+  Aprovado em 30/12/2026:
+  - descontam a fatura aberta e as fechadas, mesmo vencendo depois do período;
+    parcelas em faturas adiante só se vencerem nele, e o resto é informado;
+  - o período padrão vai até a véspera do próximo salário.
+- Compra no dia do fechamento entra na fatura seguinte. Pagamento quita da mais
+  antiga até a fatura que indica; sobra é ignorada, porque costuma ser compra
+  não registrada. Pagamento agendado acima das faturas conhecidas também é
+  descontado.
+- Conta prevista é resolvida por mês de referência. Lançamento que deixa de ser
+  despesa (ou receita) reabre o que resolvia.
   **Decisão minha, pode mudar:** recebimentos previstos começam desativados,
-  para o número nunca depender de dinheiro que não entrou.
-- Limite diário = saldo livre ÷ dias até a data escolhida (nunca negativo).
+  para o número nunca depender de dinheiro que não entrou; atrasados ou que
+  parecem já recebidos não somam.
+- Limite diário = saldo livre antes do gasto de hoje ÷ dias até o fim do período
+  (nunca negativo); o gasto de hoje consome a cota de hoje.
 - Todo valor carrega um estado: confirmado, estimado, incompleto ou
   desatualizado. Total que inclui estimativa é estimativa.
 

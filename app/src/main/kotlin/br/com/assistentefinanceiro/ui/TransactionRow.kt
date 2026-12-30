@@ -17,7 +17,8 @@ fun TransactionRow(item: Transaction, ledger: Ledger, onClick: () -> Unit) {
         else -> {
             val category = if (item.splits.isEmpty()) ledger.categoryName(item.categoryId) else "Dividido"
             val source = item.cardId?.let(ledger::cardName) ?: ledger.accountName(item.accountId)
-            "$category, $source"
+            val parts = if (item.installments > 1) ", ${item.installments}x" else ""
+            "$category, $source$parts"
         }
     }
     val value = when (item.type) {

@@ -1,7 +1,7 @@
 # Roadmap
 
-Status em 29/12/2026: fases 0 e 1 concluídas; fase 2 pronta, menos os parsers por
-banco, que dependem de amostras reais.
+Status em 30/12/2026: fases 0, 1 e 3 concluídas; fase 2 pronta, menos os parsers
+por banco, que dependem de amostras reais.
 
 Cada fase termina com APK instalável, testes passando, revisão independente e
 documentos atualizados. A seguinte só começa depois disso.
@@ -16,8 +16,11 @@ documentos atualizados. A seguinte só começa depois disso.
   - [x] Listener, filtro e descarte, interpretador genérico, coletor de
     amostras, fila de revisão, conciliação, estado da captura.
   - [ ] Parser do Inter, depois Nubank e PicPay, sobre amostras reais.
-- [ ] **3. Saldo livre**: compromissos, faturas e fechamento, parcelas, saldo
+- [x] **3. Saldo livre**: compromissos, faturas e fechamento, parcelas, saldo
   livre explicado, limite diário.
+  - Ficou para depois: hachura do estado "estimado" (hoje só o texto); aviso de
+    capturas pendentes no saldo livre (estado "incompleto"); confirmação em
+    "Reabrir"; aviso ao cadastrar primeiro vencimento no passado.
 - [ ] **4. Importação**: CSV e OFX, depois XLSX e PDF, prévia, duplicidades,
   histórico e desfazer.
 - [ ] **5. Contas a pagar**: boletos (linha digitável, código de barras, PDF,

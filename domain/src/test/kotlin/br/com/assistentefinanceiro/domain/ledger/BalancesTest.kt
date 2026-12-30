@@ -44,7 +44,7 @@ class BalancesTest {
     @Test
     fun `card outstanding discounts refunds and payments`() {
         val cardRefund = expense(cents = 1_000, accountId = null, cardId = 1).copy(type = TransactionType.REFUND)
-        val withRefund = ledger(onCard, payment, cardRefund)
+        val withRefund = ledger(onCard, payment.copy(invoice = nubankCard.invoiceMonthOf(today)), cardRefund)
 
         assertEquals(Money(2_000), withRefund.outstandingOf(1, today))
         assertEquals(Money(498_000), withRefund.availableLimit(nubankCard, today))

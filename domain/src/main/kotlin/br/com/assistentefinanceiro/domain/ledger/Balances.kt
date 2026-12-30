@@ -29,13 +29,13 @@ fun Ledger.balanceOf(accountId: Long, upTo: LocalDate): Money {
 
 fun Ledger.totalBalance(upTo: LocalDate): Money = accounts.map { balanceOf(it.id, upTo) }.total()
 
-/** Compras menos estornos e pagamentos, sem separar por fatura. */
-fun Ledger.outstandingOf(cardId: Long, upTo: LocalDate): Money = transactions
-    .filter { it.cardId == cardId && it.date <= upTo }
-    .map { if (it.type == TransactionType.EXPENSE) it.amount else -it.amount }
-    .total()
+/** O que falta pagar em todas as faturas, sem contar lançamentos com data futura. */
+fun Ledger.outstandingOf(cardId: Long, upTo: LocalDate): Money =
+    copy(transactions = transactions.filter { it.date <= upTo })
+        .invoicesOf(cardId, upTo)
+        .map { it.remaining }
+        .total()
 
-/** Estimativa: depende de todos os lançamentos do cartão terem sido registrados. */
 fun Ledger.availableLimit(card: Card, upTo: LocalDate): Money? = card.limit?.minus(outstandingOf(card.id, upTo))
 
 data class MonthSummary(val income: Money, val expenses: Money) {

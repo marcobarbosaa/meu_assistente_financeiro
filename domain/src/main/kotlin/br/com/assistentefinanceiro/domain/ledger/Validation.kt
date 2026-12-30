@@ -5,11 +5,14 @@ import br.com.assistentefinanceiro.domain.model.Transaction
 import br.com.assistentefinanceiro.domain.model.TransactionType
 import br.com.assistentefinanceiro.domain.money.Money
 
+const val MAX_INSTALLMENTS = 72
+
 enum class TransactionError(val message: String) {
     AMOUNT("Informe um valor entre R$ 0,01 e R$ 1 bilhão."),
     SOURCE("Escolha de onde saiu ou para onde entrou o dinheiro."),
     DESTINATION("Escolha um destino diferente da origem."),
     SPLITS("A divisão precisa de duas ou mais partes que somem o valor."),
+    INSTALLMENTS("Parcelas: de 1 a $MAX_INSTALLMENTS, só em compra no cartão."),
 }
 
 fun Ledger.validate(transaction: Transaction): List<TransactionError> = buildList {
@@ -35,6 +38,12 @@ fun Ledger.validate(transaction: Transaction): List<TransactionError> = buildLis
         else -> transaction.toAccountId == null
     }
     if (!destinationOk) add(TransactionError.DESTINATION)
+
+    val installments = transaction.installments
+    val onCardPurchase = transaction.type == TransactionType.EXPENSE && transaction.cardId != null
+    val installmentsOk = installments == 1 && transaction.paidInstallments == 0 ||
+        onCardPurchase && installments in 2..MAX_INSTALLMENTS && transaction.paidInstallments in 0 until installments
+    if (!installmentsOk) add(TransactionError.INSTALLMENTS)
 
     val splits = transaction.splits
     val splittable = transaction.type != TransactionType.TRANSFER && transaction.type != TransactionType.CARD_PAYMENT

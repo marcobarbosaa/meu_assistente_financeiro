@@ -30,7 +30,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 private val ShortMoment = DateTimeFormatter.ofPattern("dd/MM HH:mm")
-private val ShortDay = DateTimeFormatter.ofPattern("dd/MM")
 
 fun momentLabel(millis: Long): String =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(ShortMoment)

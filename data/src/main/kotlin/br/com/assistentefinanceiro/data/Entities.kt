@@ -1,5 +1,6 @@
 package br.com.assistentefinanceiro.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -11,6 +12,7 @@ data class AccountEntity(
     val institution: String,
     val name: String,
     val openingBalanceCents: Long,
+    @ColumnInfo(defaultValue = "1") val inFreeBalance: Boolean = true,
 )
 
 @Entity(tableName = "card")
@@ -52,6 +54,9 @@ data class EntryEntity(
     val categoryId: Long?,
     val notes: String,
     val origin: String,
+    @ColumnInfo(defaultValue = "1") val installments: Int = 1,
+    @ColumnInfo(defaultValue = "0") val paidInstallments: Int = 0,
+    val invoice: String? = null,
 )
 
 @Entity(
@@ -104,4 +109,32 @@ data class CaptureEntity(
     val ignored: Boolean,
     val transactionId: Long?,
     val notificationKey: String,
+)
+
+@Entity(tableName = "commitment")
+data class CommitmentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val kind: String,
+    val description: String,
+    val amountCents: Long,
+    val firstDue: String,
+    val monthly: Boolean,
+    val lastDue: String?,
+    val estimated: Boolean,
+)
+
+/** Excluir o lançamento reabre o mês; excluir o compromisso leva junto o que foi resolvido. */
+@Entity(
+    tableName = "settlement",
+    primaryKeys = ["commitmentId", "month"],
+    foreignKeys = [
+        ForeignKey(CommitmentEntity::class, ["id"], ["commitmentId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(EntryEntity::class, ["id"], ["transactionId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index(value = ["transactionId"], unique = true)],
+)
+data class SettlementEntity(
+    val commitmentId: Long,
+    val month: String,
+    val transactionId: Long?,
 )

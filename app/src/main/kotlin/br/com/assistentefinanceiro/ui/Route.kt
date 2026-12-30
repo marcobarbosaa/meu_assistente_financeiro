@@ -1,6 +1,7 @@
 package br.com.assistentefinanceiro.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import br.com.assistentefinanceiro.MainViewModel
 import br.com.assistentefinanceiro.domain.ledger.asTransfer
@@ -9,7 +10,12 @@ import br.com.assistentefinanceiro.domain.ledger.draftFor
 import br.com.assistentefinanceiro.domain.ledger.transferDraft
 import br.com.assistentefinanceiro.domain.ledger.transferPartner
 import br.com.assistentefinanceiro.domain.model.Ledger
+import br.com.assistentefinanceiro.domain.ledger.paymentDraft
+import br.com.assistentefinanceiro.domain.planning.pendingOccurrences
+import br.com.assistentefinanceiro.domain.planning.settlementDraft
 import br.com.assistentefinanceiro.security.SecuritySettings
+import java.time.LocalDate
+import java.time.YearMonth
 
 @Composable
 fun Route(
@@ -21,11 +27,36 @@ fun Route(
     onPickBackup: () -> Unit,
 ) {
     val name = route.substringBefore('/')
-    val id = route.substringAfter('/', "0").toLong()
+    val argument = route.substringAfter('/', "0")
+    val id = argument.substringBefore('@').toLong()
+    // Só as rotas de vencimento levam o mês depois do @.
+    val month = argument.substringAfter('@', "").takeIf { it.isNotEmpty() }?.let(YearMonth::parse)
     when (name) {
         "home" -> HomeScreen(ledger, navigator)
         "transactions" -> TransactionsScreen(ledger, navigator)
-        "planning" -> Screen(title = "Planejamento") { Muted("Nenhum orçamento ou meta.") }
+        "planning" -> PlanningScreen(ledger, navigator)
+        "commitment" -> CommitmentFormScreen(id, ledger, viewModel, navigator)
+        "pay" -> SettleScreen(id, checkNotNull(month), ledger, viewModel, navigator)
+        "paytx" -> {
+            // Fixado na abertura: depois de gravar, o vencimento deixa de estar pendente.
+            val occurrence = remember(route) {
+                ledger.pendingOccurrences(checkNotNull(month).atEndOfMonth())
+                    .firstOrNull { it.commitment.id == id && it.month == month }
+            }
+            if (occurrence == null) {
+                Screen(title = "Vencimento", onBack = navigator.back) { Muted("Este vencimento já foi resolvido.") }
+            } else {
+                TransactionFormScreen(
+                    0, ledger, viewModel, navigator,
+                    suggestion = ledger.settlementDraft(occurrence, LocalDate.now()), settles = occurrence,
+                )
+            }
+        }
+        "invoices" -> ledger.cards.firstOrNull { it.id == id }?.let { InvoicesScreen(it, ledger, navigator) }
+        "paycard" -> ledger.cards.firstOrNull { it.id == id }?.let { card ->
+            val draft = remember(route) { ledger.paymentDraft(card, LocalDate.now()) }
+            TransactionFormScreen(0, ledger, viewModel, navigator, suggestion = draft)
+        }
         "analysis" -> Screen(title = "Análises") {
             Muted("Sem dados para analisar. As análises usam apenas os seus lançamentos.")
         }

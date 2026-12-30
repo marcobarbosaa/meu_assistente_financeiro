@@ -76,6 +76,7 @@ fun AccountFormScreen(id: Long, ledger: Ledger, viewModel: MainViewModel, naviga
     var institution by rememberSaveable { mutableStateOf(original?.institutionId ?: Institution.INTER.id) }
     var name by rememberSaveable { mutableStateOf(original?.name ?: "") }
     var opening by rememberSaveable { mutableStateOf(original?.openingBalance?.editable() ?: "") }
+    var inFree by rememberSaveable { mutableStateOf(original?.inFreeBalance ?: true) }
     var attempted by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
 
@@ -91,12 +92,13 @@ fun AccountFormScreen(id: Long, ledger: Ledger, viewModel: MainViewModel, naviga
             keyboard = KeyboardType.Decimal,
             error = "Valor inválido. Exemplo: 1.234,56".takeIf { balance == null },
         )
+        SwitchRow("Contar no saldo livre", "Desligue para dinheiro guardado.", inFree) { inFree = it }
         SaveAndDelete(
             saving = viewModel.busy,
             onSave = {
                 attempted = true
                 if (name.isNotBlank() && balance != null) {
-                    viewModel.submit { save(Account(id, institution, name.trim(), balance)) }
+                    viewModel.submit { save(Account(id, institution, name.trim(), balance, inFree)) }
                 }
             },
             onDelete = if (id == 0L) null else ({ confirmingDelete = true }),
@@ -161,6 +163,9 @@ fun CardFormScreen(id: Long, ledger: Ledger, viewModel: MainViewModel, navigator
             error = dayError.takeIf { attempted && due.day() == null },
         )
         Muted("Não informe número, senha ou CVV do cartão.")
+        if (ledger.transactions.any { it.cardId == id }) {
+            Muted("Mudar fechamento ou vencimento recalcula as faturas, inclusive as antigas.")
+        }
         SaveAndDelete(
             saving = viewModel.busy,
             onSave = {

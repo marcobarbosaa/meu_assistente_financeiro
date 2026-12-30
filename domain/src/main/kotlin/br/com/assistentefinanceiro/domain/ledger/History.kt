@@ -24,6 +24,9 @@ private fun Ledger.describe(item: Transaction): List<Pair<String, String>> = lis
     "Conta de destino" to accountName(item.toAccountId),
     "Categoria" to categoryName(item.categoryId),
     "Divisão" to item.splits.joinToString("; ") { "${categoryName(it.categoryId)} ${it.amount.format()}" },
+    "Parcelas" to item.installments.toString(),
+    "Parcelas já pagas" to item.paidInstallments.toString(),
+    "Fatura paga" to (item.invoice?.toString() ?: ""),
     "Observações" to item.notes,
 )
 

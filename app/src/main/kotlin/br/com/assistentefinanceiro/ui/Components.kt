@@ -254,5 +254,15 @@ fun ConfirmDialog(
     )
 }
 
+@Composable
+fun Failure(message: String) {
+    Text(
+        message,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+}
+
 /** Valor como o usuário digitaria: "1.284,30". */
 fun Money.editable(): String = format().replace("R$ ", "").replace('\u2212', '-')

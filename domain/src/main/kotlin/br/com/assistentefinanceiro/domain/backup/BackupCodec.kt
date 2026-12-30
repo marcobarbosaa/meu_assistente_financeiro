@@ -4,6 +4,7 @@ import br.com.assistentefinanceiro.domain.ledger.TransactionError
 import br.com.assistentefinanceiro.domain.ledger.validate
 import br.com.assistentefinanceiro.domain.model.HistoryEntry
 import br.com.assistentefinanceiro.domain.model.Ledger
+import br.com.assistentefinanceiro.domain.planning.validate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.nio.ByteBuffer
@@ -97,7 +98,18 @@ class BackupCodec(private val iterations: Int = 600_000) {
         fun unique(ids: List<Long>) = ids.all { it > 0 } && ids.size == ids.toSet().size
         val categories = ledger.categories.map { it.id }.toSet()
         val transactions = ledger.transactions.map { it.id }.toSet()
-        return unique(ledger.captures.map { it.id }) &&
+        if (ledger.cards.any { it.closingDay !in 1..31 || it.dueDay !in 1..31 }) return false
+        val commitments = ledger.commitments.map { it.id }.toSet()
+        val settled = ledger.settlements.map { it.commitmentId to it.month }
+        val payments = ledger.settlements.mapNotNull { it.transactionId }
+        return unique(ledger.commitments.map { it.id }) &&
+            ledger.commitments.all { it.validate().isEmpty() } &&
+            settled.size == settled.toSet().size &&
+            payments.size == payments.toSet().size &&
+            ledger.settlements.all {
+                it.commitmentId in commitments && (it.transactionId == null || it.transactionId in transactions)
+            } &&
+            unique(ledger.captures.map { it.id }) &&
             ledger.captures.all {
                 it.amount.withinLimit && (it.transactionId == null || it.transactionId in transactions)
             } &&
@@ -118,8 +130,8 @@ class BackupCodec(private val iterations: Int = 600_000) {
 
     private companion object {
         val MAGIC = "AFBK".encodeToByteArray()
-        // 2: passou a incluir as capturas. O formato 1 continua sendo lido.
-        const val VERSION: Byte = 2
+        // 2: capturas. 3: contas a pagar e parcelas. Os formatos anteriores continuam sendo lidos.
+        const val VERSION: Byte = 3
         const val SALT_BYTES = 16
         const val IV_BYTES = 12
         const val KEY_BITS = 256
