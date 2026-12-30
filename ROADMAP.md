@@ -1,6 +1,7 @@
 # Roadmap
 
-Status em 29/12/2026: plano e proposta visual aprovados; fases 0 e 1 concluídas.
+Status em 29/12/2026: fases 0 e 1 concluídas; fase 2 pronta, menos os parsers por
+banco, que dependem de amostras reais.
 
 Cada fase termina com APK instalável, testes passando, revisão independente e
 documentos atualizados. A seguinte só começa depois disso.
@@ -11,9 +12,10 @@ documentos atualizados. A seguinte só começa depois disso.
 - [x] **1. Núcleo manual**: contas, cartões, categorias, transações (cadastro,
   edição, busca, filtros, divisão), Início com saldo e receitas/despesas do mês,
   backup e restauração, bloqueio por biometria e `FLAG_SECURE`.
-- [ ] **2. Captura automática**: listener, filtro e descarte, coletor de
-  amostras, parser do Inter, depois Nubank e PicPay, fila de revisão,
-  conciliação, estado da captura.
+- [ ] **2. Captura automática**
+  - [x] Listener, filtro e descarte, interpretador genérico, coletor de
+    amostras, fila de revisão, conciliação, estado da captura.
+  - [ ] Parser do Inter, depois Nubank e PicPay, sobre amostras reais.
 - [ ] **3. Saldo livre**: compromissos, faturas e fechamento, parcelas, saldo
   livre explicado, limite diário.
 - [ ] **4. Importação**: CSV e OFX, depois XLSX e PDF, prévia, duplicidades,
@@ -33,7 +35,8 @@ documentos atualizados. A seguinte só começa depois disso.
 
 - [ ] Informar modelo e versão do Android do aparelho (`minSdk` atual: 29).
 - [ ] Confirmar se `Prompt Base.txt` está completo (termina na seção 30).
-- [ ] Na fase 2: amostras de notificações reais (o coletor do app ajuda).
+- [ ] Fase 2: instalar o APK, ligar a captura e enviar o arquivo de
+  "Exportar amostras" depois de alguns dias de uso.
 - [ ] Na fase 4: extratos e faturas reais, anonimizados.
 
 ## Limitações da pesquisa

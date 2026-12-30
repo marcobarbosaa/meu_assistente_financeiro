@@ -82,3 +82,26 @@ data class HistoryEntity(
     val oldValue: String,
     val newValue: String,
 )
+
+/** Evidência do que chegou. Excluir o lançamento solta a ligação e ela volta para a fila. */
+@Entity(
+    tableName = "source_record",
+    foreignKeys = [
+        ForeignKey(EntryEntity::class, ["id"], ["transactionId"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [Index("transactionId")],
+)
+data class CaptureEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val institution: String,
+    val receivedAt: Long,
+    val postedWhen: Long,
+    val date: String,
+    val text: String,
+    val amountCents: Long,
+    val suggestedType: String?,
+    val onCard: Boolean,
+    val ignored: Boolean,
+    val transactionId: Long?,
+    val notificationKey: String,
+)

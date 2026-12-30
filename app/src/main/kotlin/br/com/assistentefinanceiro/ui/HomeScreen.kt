@@ -35,6 +35,14 @@ fun HomeScreen(ledger: Ledger, navigator: Navigator) {
         title = month,
         action = if (empty) null else ({ PrimaryButton("Registrar", { navigator.open("tx/0") }) }),
     ) {
+        val pending = ledger.captures.count { it.pending }
+        if (pending > 0) {
+            ListRow(
+                title = "$pending para revisar",
+                subtitle = "Capturadas das notificações do banco",
+                onClick = { navigator.open("review") },
+            )
+        }
         if (empty) {
             Muted("Nenhuma conta cadastrada. Comece por uma conta e o saldo dela.")
             PrimaryButton("Adicionar conta", { navigator.open("account/0") }, Modifier.padding(top = 16.dp))

@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import br.com.assistentefinanceiro.MainViewModel
 import br.com.assistentefinanceiro.domain.ledger.validate
 import br.com.assistentefinanceiro.domain.model.HistoryEntry
+import br.com.assistentefinanceiro.domain.model.Institution
+import br.com.assistentefinanceiro.domain.model.Origin
 import br.com.assistentefinanceiro.domain.model.Ledger
 import br.com.assistentefinanceiro.domain.model.Split
 import br.com.assistentefinanceiro.domain.model.Transaction
@@ -55,35 +57,52 @@ private fun String.partCategory() = substringBefore('|').toLong()
 private fun String.partAmount() = substringAfter('|')
 
 @Composable
-fun TransactionFormScreen(id: Long, ledger: Ledger, viewModel: MainViewModel, navigator: Navigator) {
+fun TransactionFormScreen(
+    id: Long,
+    ledger: Ledger,
+    viewModel: MainViewModel,
+    navigator: Navigator,
+    /** Capturas que este lançamento confirma, e o que elas permitem preencher. */
+    captureIds: List<Long> = emptyList(),
+    suggestion: Transaction? = null,
+) {
     val original = remember(id) { ledger.transactions.firstOrNull { it.id == id } }
-    val initialSource = original?.let { it.accountId?.let(::accountKey) ?: it.cardId?.let(::cardKey) }
-        ?: ledger.accounts.firstOrNull()?.let { accountKey(it.id) }
-        ?: ledger.cards.firstOrNull()?.let { cardKey(it.id) }
-        ?: ""
-    val initialDestination = when (original?.type) {
-        TransactionType.TRANSFER -> original.toAccountId?.let(::accountKey)
-        TransactionType.CARD_PAYMENT -> original.cardId?.let(::cardKey)
+    // A sugestão vale mais que o gravado: é como um lançamento vira transferência.
+    val initial = suggestion ?: original
+    val captures = ledger.captures.filter { it.id in captureIds }
+    // Numa captura, o que não é certo fica para o usuário escolher.
+    val initialSource = if (initial != null) {
+        initial.accountId?.let(::accountKey) ?: initial.cardId?.let(::cardKey) ?: ""
+    } else {
+        ledger.accounts.firstOrNull()?.let { accountKey(it.id) }
+            ?: ledger.cards.firstOrNull()?.let { cardKey(it.id) }
+            ?: ""
+    }
+    val initialDestination = when (initial?.type) {
+        TransactionType.TRANSFER -> initial.toAccountId?.let(::accountKey)
+        TransactionType.CARD_PAYMENT -> initial.cardId?.let(::cardKey)
         else -> null
     } ?: ""
 
-    var type by rememberSaveable { mutableStateOf(original?.type ?: TransactionType.EXPENSE) }
-    var amount by rememberSaveable { mutableStateOf(original?.amount?.editable() ?: "") }
-    var date by rememberSaveable { mutableStateOf((original?.date ?: LocalDate.now()).toString()) }
-    var description by rememberSaveable { mutableStateOf(original?.description ?: "") }
+    var type by rememberSaveable { mutableStateOf(initial?.type ?: TransactionType.EXPENSE) }
+    // Sem tipo reconhecido na notificação, nada é presumido.
+    var typeChosen by rememberSaveable { mutableStateOf(captures.none { it.suggestedType == null }) }
+    var amount by rememberSaveable { mutableStateOf(initial?.amount?.editable() ?: "") }
+    var date by rememberSaveable { mutableStateOf((initial?.date ?: LocalDate.now()).toString()) }
+    var description by rememberSaveable { mutableStateOf(initial?.description ?: "") }
     var source by rememberSaveable { mutableStateOf(initialSource) }
     var destination by rememberSaveable { mutableStateOf(initialDestination) }
-    var category by rememberSaveable { mutableStateOf(original?.categoryId ?: NONE) }
-    var splitting by rememberSaveable { mutableStateOf(original?.splits?.isNotEmpty() == true) }
+    var category by rememberSaveable { mutableStateOf(initial?.categoryId ?: NONE) }
+    var splitting by rememberSaveable { mutableStateOf(initial?.splits?.isNotEmpty() == true) }
     var parts by rememberSaveable {
         mutableStateOf(
-            original?.splits?.map { part(it.categoryId ?: NONE, it.amount.editable()) }
+            initial?.splits?.map { part(it.categoryId ?: NONE, it.amount.editable()) }
                 ?.let { ArrayList(it) }
                 ?.takeIf { it.isNotEmpty() }
                 ?: arrayListOf(part(NONE, ""), part(NONE, "")),
         )
     }
-    var notes by rememberSaveable { mutableStateOf(original?.notes ?: "") }
+    var notes by rememberSaveable { mutableStateOf(initial?.notes ?: "") }
     var attempted by rememberSaveable { mutableStateOf(false) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
@@ -125,16 +144,29 @@ fun TransactionFormScreen(id: Long, ledger: Ledger, viewModel: MainViewModel, na
             emptyList()
         },
         notes = notes.trim(),
+        origin = initial?.origin ?: Origin.MANUAL,
     )
     val errors = ledger.validate(draft)
 
-    Screen(title = if (id == 0L) "Novo lançamento" else "Lançamento", onBack = navigator.back) {
+    val title = when {
+        captureIds.isNotEmpty() -> "Confirmar captura"
+        id == 0L -> "Novo lançamento"
+        else -> "Lançamento"
+    }
+    Screen(title = title, onBack = navigator.back) {
+        captures.forEach {
+            Muted("${it.text}\n${Institution.labelOf(it.institutionId)}, ${momentLabel(it.receivedAt)}")
+        }
         if (ledger.accounts.isEmpty() && ledger.cards.isEmpty()) {
             Muted("Cadastre uma conta ou um cartão antes de registrar.")
             PrimaryButton("Adicionar conta", { navigator.open("account/0") }, Modifier.padding(top = 16.dp))
             return@Screen
         }
-        SelectField("Tipo", TransactionType.entries.map { it to it.label }, type) { type = it }
+        val types = TransactionType.entries.map { it to it.label }
+        SelectField("Tipo", types, type.takeIf { typeChosen }) {
+            type = it
+            typeChosen = true
+        }
         Field("Valor (R$)", amount, { amount = it }, keyboard = KeyboardType.Decimal)
         PickerField("Data", LocalDate.parse(date).format(Day)) { pickingDate = true }
         Field("Descrição", description, { description = it })
@@ -179,9 +211,10 @@ fun TransactionFormScreen(id: Long, ledger: Ledger, viewModel: MainViewModel, na
         Field("Observações", notes, { notes = it })
 
         if (attempted) {
-            errors.forEach {
+            val messages = listOfNotNull("Escolha o tipo.".takeIf { !typeChosen }) + errors.map { it.message }
+            messages.forEach {
                 Text(
-                    it.message,
+                    it,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(top = 8.dp),
@@ -194,10 +227,14 @@ fun TransactionFormScreen(id: Long, ledger: Ledger, viewModel: MainViewModel, na
                 enabled = !viewModel.busy,
                 onClick = {
                     attempted = true
-                    if (errors.isEmpty()) viewModel.submit { save(draft) }
+                    if (typeChosen && errors.isEmpty()) {
+                        viewModel.submit {
+                            if (captureIds.isEmpty()) save(draft) else confirmCapture(captureIds, draft)
+                        }
+                    }
                 },
             )
-            if (id != 0L) SecondaryButton("Excluir", { confirmingDelete = true })
+            if (id != 0L && captureIds.isEmpty()) SecondaryButton("Excluir", { confirmingDelete = true })
         }
 
         if (original != null) {

@@ -61,6 +61,7 @@ enum class TransactionType(val label: String) {
 /** De onde o registro veio. Outras origens chegam com a captura e a importação. */
 enum class Origin(val label: String) {
     MANUAL("Manual"),
+    NOTIFICATION("Notificação"),
 }
 
 @Serializable
@@ -95,6 +96,30 @@ data class HistoryEntry(
     val after: String,
 )
 
+/**
+ * O que chegou de uma notificação, antes de virar lançamento. Fica pendente enquanto não for
+ * ignorado nem ligado a um lançamento.
+ */
+@Serializable
+data class CaptureRecord(
+    val id: Long = 0,
+    val institutionId: String,
+    val receivedAt: Long,
+    /** Horário da própria notificação; não muda quando ela é atualizada. */
+    val postedWhen: Long,
+    @Serializable(LocalDateSerializer::class) val date: LocalDate,
+    val text: String,
+    val amount: Money,
+    val suggestedType: TransactionType?,
+    val onCard: Boolean,
+    val ignored: Boolean = false,
+    val transactionId: Long? = null,
+    /** Identifica a notificação no Android; uma atualização mantém a mesma. */
+    val key: String = "",
+) {
+    val pending: Boolean get() = !ignored && transactionId == null
+}
+
 /** Retrato dos dados do usuário; os cálculos são funções sobre ele. */
 @Serializable
 data class Ledger(
@@ -102,4 +127,5 @@ data class Ledger(
     val cards: List<Card> = emptyList(),
     val categories: List<Category> = emptyList(),
     val transactions: List<Transaction> = emptyList(),
+    val captures: List<CaptureRecord> = emptyList(),
 )

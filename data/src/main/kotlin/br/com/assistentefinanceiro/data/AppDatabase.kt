@@ -1,5 +1,6 @@
 package br.com.assistentefinanceiro.data
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -12,8 +13,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         EntryEntity::class,
         SplitEntity::class,
         HistoryEntity::class,
+        CaptureEntity::class,
     ],
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun finance(): FinanceDao

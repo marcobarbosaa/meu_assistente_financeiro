@@ -1,7 +1,13 @@
 package br.com.assistentefinanceiro.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import br.com.assistentefinanceiro.MainViewModel
+import br.com.assistentefinanceiro.domain.ledger.asTransfer
+import br.com.assistentefinanceiro.domain.ledger.counterpartFor
+import br.com.assistentefinanceiro.domain.ledger.draftFor
+import br.com.assistentefinanceiro.domain.ledger.transferDraft
+import br.com.assistentefinanceiro.domain.ledger.transferPartner
 import br.com.assistentefinanceiro.domain.model.Ledger
 import br.com.assistentefinanceiro.security.SecuritySettings
 
@@ -25,6 +31,28 @@ fun Route(
         }
         "settings" -> SettingsScreen(viewModel, security, navigator, onPickBackup)
         "tx" -> TransactionFormScreen(id, ledger, viewModel, navigator)
+        "capture" -> CaptureScreen(ledger, viewModel, navigator)
+        "review" -> ReviewScreen(ledger, viewModel, navigator)
+        "confirm" -> ledger.captures.firstOrNull { it.id == id }?.let { record ->
+            TransactionFormScreen(0, ledger, viewModel, navigator, listOf(id), ledger.draftFor(record))
+        }
+        "transfer" -> ledger.captures.firstOrNull { it.id == id }?.let { record ->
+            // Fixado na abertura: uma notificação nova ou girar a tela não troca o par.
+            val partnerId = rememberSaveable(id) { ledger.transferPartner(record)?.id ?: 0L }
+            ledger.captures.firstOrNull { it.id == partnerId }?.let { partner ->
+                TransactionFormScreen(
+                    0, ledger, viewModel, navigator,
+                    listOf(record.id, partner.id), ledger.transferDraft(record, partner),
+                )
+            }
+        }
+        "merge" -> ledger.captures.firstOrNull { it.id == id }?.let { record ->
+            val registeredId = rememberSaveable(id) { ledger.counterpartFor(record)?.id ?: 0L }
+            val registered = ledger.transactions.firstOrNull { it.id == registeredId }
+            registered?.let { ledger.asTransfer(it, record) }?.let { transfer ->
+                TransactionFormScreen(transfer.id, ledger, viewModel, navigator, listOf(id), transfer)
+            }
+        }
         "accounts" -> AccountsScreen(ledger, navigator)
         "account" -> AccountFormScreen(id, ledger, viewModel, navigator)
         "cards" -> CardsScreen(ledger, navigator)

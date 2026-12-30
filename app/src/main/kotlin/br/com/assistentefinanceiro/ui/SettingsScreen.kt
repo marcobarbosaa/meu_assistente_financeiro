@@ -50,6 +50,9 @@ fun SettingsScreen(
         ListRow("Cartões", onClick = { navigator.open("cards") })
         ListRow("Categorias", onClick = { navigator.open("categories") })
 
+        Section("Captura")
+        ListRow("Captura de notificações", onClick = { navigator.open("capture") })
+
         Section("Backup")
         ListRow(
             "Exportar backup",
@@ -114,7 +117,7 @@ fun SettingsScreen(
     }
 }
 @Composable
-private fun SwitchRow(
+fun SwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,

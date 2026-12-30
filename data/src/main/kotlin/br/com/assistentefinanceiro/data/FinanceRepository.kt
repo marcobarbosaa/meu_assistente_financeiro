@@ -4,8 +4,10 @@ import br.com.assistentefinanceiro.domain.backup.BackupCodec
 import br.com.assistentefinanceiro.domain.backup.BackupData
 import br.com.assistentefinanceiro.domain.ledger.TransactionError
 import br.com.assistentefinanceiro.domain.ledger.changesBetween
+import br.com.assistentefinanceiro.domain.ledger.isRepeat
 import br.com.assistentefinanceiro.domain.ledger.validate
 import br.com.assistentefinanceiro.domain.model.Account
+import br.com.assistentefinanceiro.domain.model.CaptureRecord
 import br.com.assistentefinanceiro.domain.model.Card
 import br.com.assistentefinanceiro.domain.model.Category
 import br.com.assistentefinanceiro.domain.model.HistoryEntry
@@ -36,7 +38,7 @@ class FinanceRepository(
     private val writes = Mutex()
 
     val ledger: Flow<Ledger> = db.invalidationTracker
-        .createFlow("account", "card", "category", "entry", "split")
+        .createFlow("account", "card", "category", "entry", "split", "source_record")
         .map { dao.snapshot().toLedger() }
 
     suspend fun save(account: Account): Long = writes.withLock {
@@ -54,19 +56,49 @@ class FinanceRepository(
 
     suspend fun save(transaction: Transaction): Long = writes.withLock {
         val book = dao.snapshot().toLedger()
+        dao.saveEntry(transaction.toEntity(), splitsOf(transaction), changes(book, transaction))
+    }
+
+    private fun splitsOf(transaction: Transaction) =
+        transaction.splits.map { SplitEntity(0, transaction.id, it.categoryId, it.amount.cents) }
+
+    /** Recusa o que é inválido e devolve o que mudou em relação ao lançamento já gravado. */
+    private fun changes(book: Ledger, transaction: Transaction): List<HistoryEntity> {
         val errors = book.validate(transaction)
         if (errors.isNotEmpty()) throw InvalidTransactionException(errors)
-
         val previous = book.transactions.firstOrNull { it.id == transaction.id }
         val now = System.currentTimeMillis()
-        val changes = previous?.let { book.changesBetween(it, transaction) }.orEmpty()
+        return previous?.let { book.changesBetween(it, transaction) }.orEmpty()
             .map { HistoryEntity(0, transaction.id, now, it.field, it.before, it.after) }
-        dao.saveEntry(
+    }
+
+    /** `false` quando é repetição de uma notificação já guardada. */
+    suspend fun addCapture(record: CaptureRecord): Boolean = writes.withLock {
+        val saved = dao.captures().map { it.toModel() }
+        !isRepeat(record, saved) && dao.insertCapture(record.copy(id = 0).toEntity()) > 0
+    }
+
+    /**
+     * Grava o lançamento das capturas e as tira da fila, tudo ou nada. Com `id` 0 cria; com o de
+     * um lançamento existente, altera (por exemplo, para juntar as pontas de uma transferência).
+     */
+    suspend fun confirmCapture(captureIds: List<Long>, transaction: Transaction): Long = writes.withLock {
+        require(captureIds.isNotEmpty())
+        val book = dao.snapshot().toLedger()
+        dao.confirm(
+            captureIds,
             transaction.toEntity(),
-            transaction.splits.map { SplitEntity(0, transaction.id, it.categoryId, it.amount.cents) },
-            changes,
+            splitsOf(transaction),
+            changes(book, transaction),
         )
     }
+
+    /** A captura é de um lançamento que já existe: nada novo é criado. */
+    suspend fun linkCapture(captureId: Long, transactionId: Long) = writes.withLock {
+        check(dao.linkCapture(captureId, transactionId) == 1) { "Esta captura já foi tratada." }
+    }
+
+    suspend fun ignoreCapture(captureId: Long) = writes.withLock { dao.ignoreCapture(captureId) }
 
     suspend fun history(transactionId: Long): List<HistoryEntry> =
         dao.historyOf(transactionId).map { it.toModel() }
@@ -101,6 +133,16 @@ private fun Transaction.toEntity() = EntryEntity(
     accountId, cardId, toAccountId, categoryId, notes, origin.name,
 )
 
+private fun CaptureRecord.toEntity() = CaptureEntity(
+    id, institutionId, receivedAt, postedWhen, date.toString(), text, amount.cents,
+    suggestedType?.name, onCard, ignored, transactionId, key,
+)
+
+private fun CaptureEntity.toModel() = CaptureRecord(
+    id, institution, receivedAt, postedWhen, LocalDate.parse(date), text, Money(amountCents),
+    suggestedType?.let(TransactionType::valueOf), onCard, ignored, transactionId, notificationKey,
+)
+
 private fun HistoryEntity.toModel() = HistoryEntry(entryId, changedAt, field, oldValue, newValue)
 
 private fun Snapshot.toLedger(): Ledger {
@@ -127,6 +169,7 @@ private fun Snapshot.toLedger(): Ledger {
                 origin = Origin.valueOf(entry.origin),
             )
         },
+        captures = captures.map { it.toModel() },
     )
 }
 
@@ -139,4 +182,5 @@ private fun BackupData.toSnapshot() = Snapshot(
         item.splits.map { SplitEntity(0, item.id, it.categoryId, it.amount.cents) }
     },
     history = history.map { HistoryEntity(0, it.transactionId, it.changedAt, it.field, it.before, it.after) },
+    captures = ledger.captures.map { it.toEntity() },
 )

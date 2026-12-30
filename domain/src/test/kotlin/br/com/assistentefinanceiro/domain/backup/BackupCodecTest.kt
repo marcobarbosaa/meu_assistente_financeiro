@@ -2,6 +2,7 @@ package br.com.assistentefinanceiro.domain.backup
 
 import br.com.assistentefinanceiro.domain.expense
 import br.com.assistentefinanceiro.domain.ledger
+import br.com.assistentefinanceiro.domain.ledger.capture
 import br.com.assistentefinanceiro.domain.model.HistoryEntry
 import br.com.assistentefinanceiro.domain.model.Split
 import br.com.assistentefinanceiro.domain.money.Money
@@ -68,6 +69,35 @@ class BackupCodecTest {
 
         assertEquals(BackupProblem.INVALID_CONTENT, problem(codec.encrypt(orphan, password)))
         assertEquals(BackupProblem.INVALID_CONTENT, problem(codec.encrypt(twice, password)))
+    }
+
+    @Test
+    fun `captured evidence goes and comes back`() {
+        val book = ledger(expense(id = 1))
+        val withCaptures = BackupData(
+            book.copy(captures = listOf(capture(id = 1).copy(transactionId = 1), capture(id = 2))),
+            emptyList(),
+        )
+
+        assertEquals(withCaptures, codec.decrypt(codec.encrypt(withCaptures, password), password))
+    }
+
+    @Test
+    fun `evidence pointing nowhere is refused`() {
+        val broken = BackupData(ledger().copy(captures = listOf(capture().copy(transactionId = 9))), emptyList())
+
+        assertEquals(BackupProblem.INVALID_CONTENT, problem(codec.encrypt(broken, password)))
+    }
+
+    @Test
+    fun `a backup made by the previous version still restores`() {
+        val old = checkNotNull(javaClass.getResourceAsStream("/backup-v1.afbk")).readBytes()
+
+        val restored = codec.decrypt(old, password)
+
+        assertEquals(1, restored.ledger.transactions.size)
+        assertEquals(1, restored.history.size)
+        assertEquals(emptyList<Any>(), restored.ledger.captures)
     }
 
     @Test

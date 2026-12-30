@@ -109,11 +109,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             exportName = "backup-financeiro-${LocalDate.now()}.afbk"
         }
     }
+    fun exportText(content: String, name: String) {
+        pendingExport = content.encodeToByteArray()
+        exportName = name
+    }
+
     fun writeExport(uri: Uri) {
         val content = pendingExport
         if (content == null) {
             // O processo foi encerrado enquanto o seletor estava aberto.
-            message = "O backup se perdeu. Exporte de novo."
+            message = "O arquivo se perdeu. Exporte de novo."
             return
         }
         pendingExport = null
@@ -124,9 +129,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         ?: throw IOException()
                     output.use { it.write(content) }
                 }
-                "Backup salvo."
+                "Arquivo salvo."
             } catch (error: IOException) {
-                "Não foi possível gravar o arquivo. O backup não foi salvo."
+                "Não foi possível gravar o arquivo."
             }
         }
     }

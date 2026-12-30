@@ -20,8 +20,9 @@ app/      Compose, navegação, NotificationListenerService, ACTION_SEND,
           OCR, câmera, widget, lembretes (WorkManager/AlarmManager).
 ```
 
-Dependências: `app → data → domain`. Novas instituições entram implementando
-`NotificationParser` e/ou `StatementImporter` e registrando no catálogo.
+Dependências: `app → data → domain`. Novas instituições entram pelo catálogo de
+pacotes (`BankPackages`), com interpretador próprio quando houver amostras, e
+`StatementImporter` na importação.
 
 ## 3. Stack
 
@@ -65,8 +66,17 @@ fonte → filtro de origem → descarte sensível → parser → evidência
    `com.picpay`) ou instituição desativada: ignorado sem ler o conteúdo.
 2. Código de autenticação, senha, token, segurança ou propaganda: descartado,
    nada é gravado.
-3. Só o que foi reconhecido como movimentação é persistido, com o texto
-   higienizado. Formato desconhecido com valor monetário vai para revisão.
+3. Recusada, agendada, lembrete ou sem valor: também descartado. Fica só a
+   contagem por motivo.
+4. O resto é persistido com o texto higienizado e vai para revisão. Nesta fase
+   **nada vira lançamento sozinho**: há um interpretador genérico, não validado
+   com textos reais, e os parsers por banco vêm com as amostras.
+5. Repetição: mesma instituição, mesma chave de notificação e mesmo texto, com o
+   mesmo horário ou até 2 minutos depois. Notificações diferentes nunca se
+   juntam, para duas compras iguais não virarem uma.
+
+A coleta de amostras troca todo dígito por 9, mostra o texto para o usuário
+apagar nomes e grava num arquivo escolhido por ele.
 
 Os identificadores foram conferidos na Play Store. Em `Prompt Base.txt`,
 `com.picpay` está escrito com um `а` cirílico; copiar aquele texto para o código
@@ -81,7 +91,13 @@ senha é aberto em memória e a senha não é salva.
 - Correspondência por identificador (FITID, ID do Pix) é automática.
 - Sem identificador: instituição, valor exato, janela de datas, tipo e
   similaridade do estabelecimento. Acima do limiar, liga; faixa intermediária,
-  pede confirmação; abaixo, cria nova.
+  pede confirmação; abaixo, cria nova. Nas notificações (fase 2) sempre pergunta:
+  mesmo banco, mesmo valor, até 2 dias e tipo compatível.
+- A outra ponta de uma transferência própria é oferecida tanto na fila (até 10
+  minutos) quanto já registrada como receita ou despesa (até 1 dia), que então
+  vira transferência, com histórico.
+- Sem tipo reconhecido, o usuário precisa escolher. A conta só vem preenchida
+  quando é única e o texto não deixa dúvida entre débito e crédito.
 - Transferência entre contas próprias não é receita nem despesa.
 - Compra no crédito é despesa na data da compra; pagar a fatura é transferência.
 - Boleto aberto no banco não é pago. Exige evidência.

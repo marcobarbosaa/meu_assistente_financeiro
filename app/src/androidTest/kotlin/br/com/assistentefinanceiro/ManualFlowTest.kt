@@ -1,6 +1,5 @@
 package br.com.assistentefinanceiro
 
-import android.os.Build
 import android.view.WindowManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -14,15 +13,12 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import br.com.assistentefinanceiro.domain.model.Category
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class ManualFlowTest {
@@ -33,15 +29,11 @@ class ManualFlowTest {
         @BeforeClass
         @JvmStatic
         fun startEmpty() {
-            // O teste apaga os dados do app: nunca num aparelho de verdade.
-            assumeTrue(Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish")
-            val context = InstrumentationRegistry.getInstrumentation().targetContext
-            context.deleteSharedPreferences("security")
-            context.deleteDatabase("assistant.db")
-            File(context.noBackupFilesDir, "assistant.db.key").delete()
+            assumeEmulator()
+            targetContext.deleteSharedPreferences("security")
+            useTestDatabase("manual-flow-test.db")
         }
     }
-
     private fun waitFor(text: String) = compose.waitUntil(15_000) {
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     }

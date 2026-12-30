@@ -14,6 +14,7 @@ data class Snapshot(
     val entries: List<EntryEntity>,
     val splits: List<SplitEntity>,
     val history: List<HistoryEntity>,
+    val captures: List<CaptureEntity>,
 )
 
 @Dao
@@ -24,6 +25,17 @@ abstract class FinanceDao {
     @Query("SELECT * FROM entry ORDER BY id") abstract suspend fun entries(): List<EntryEntity>
     @Query("SELECT * FROM split ORDER BY id") abstract suspend fun splits(): List<SplitEntity>
     @Query("SELECT * FROM history ORDER BY id") abstract suspend fun history(): List<HistoryEntity>
+    @Query("SELECT * FROM source_record ORDER BY id") abstract suspend fun captures(): List<CaptureEntity>
+
+    @Insert abstract suspend fun insertCapture(item: CaptureEntity): Long
+    @Insert abstract suspend fun insertCaptures(items: List<CaptureEntity>)
+    @Query("DELETE FROM source_record") abstract suspend fun clearCaptures()
+    @Query("UPDATE source_record SET ignored = 1 WHERE id = :id AND transactionId IS NULL")
+    abstract suspend fun ignoreCapture(id: Long)
+
+    /** Só liga o que ainda está na fila; devolve quantas linhas mudaram. */
+    @Query("UPDATE source_record SET transactionId = :entryId WHERE id = :id AND transactionId IS NULL AND ignored = 0")
+    abstract suspend fun linkCapture(id: Long, entryId: Long): Int
 
     @Query("SELECT * FROM history WHERE entryId = :entryId ORDER BY id")
     abstract suspend fun historyOf(entryId: Long): List<HistoryEntity>
@@ -58,7 +70,21 @@ abstract class FinanceDao {
     @Query("DELETE FROM entry") abstract suspend fun clearEntries()
 
     @Transaction
-    open suspend fun snapshot() = Snapshot(accounts(), cards(), categories(), entries(), splits(), history())
+    open suspend fun snapshot() =
+        Snapshot(accounts(), cards(), categories(), entries(), splits(), history(), captures())
+
+    /** Cria o lançamento e liga as capturas; se uma já foi tratada, nada é gravado. */
+    @Transaction
+    open suspend fun confirm(
+        captureIds: List<Long>,
+        entry: EntryEntity,
+        splits: List<SplitEntity>,
+        changes: List<HistoryEntity>,
+    ): Long {
+        val id = saveEntry(entry, splits, changes)
+        captureIds.forEach { check(linkCapture(it, id) == 1) { "Esta captura já foi tratada." } }
+        return id
+    }
 
     /** Grava o lançamento, troca as divisões e anota o histórico, tudo ou nada. */
     @Transaction
@@ -81,6 +107,7 @@ abstract class FinanceDao {
     @Transaction
     open suspend fun replaceAll(data: Snapshot) {
         // A ordem respeita as chaves estrangeiras; divisões e histórico saem junto com o lançamento.
+        clearCaptures()
         clearEntries()
         clearAccounts()
         clearCards()
@@ -91,5 +118,6 @@ abstract class FinanceDao {
         insertEntries(data.entries)
         insertSplits(data.splits)
         insertHistory(data.history)
+        insertCaptures(data.captures)
     }
 }

@@ -97,7 +97,11 @@ class BackupCodec(private val iterations: Int = 600_000) {
         fun unique(ids: List<Long>) = ids.all { it > 0 } && ids.size == ids.toSet().size
         val categories = ledger.categories.map { it.id }.toSet()
         val transactions = ledger.transactions.map { it.id }.toSet()
-        return ledger.accounts.all { it.openingBalance.withinLimit } &&
+        return unique(ledger.captures.map { it.id }) &&
+            ledger.captures.all {
+                it.amount.withinLimit && (it.transactionId == null || it.transactionId in transactions)
+            } &&
+            ledger.accounts.all { it.openingBalance.withinLimit } &&
             ledger.cards.all { it.limit?.withinLimit != false } &&
             unique(ledger.accounts.map { it.id }) &&
             unique(ledger.cards.map { it.id }) &&
@@ -114,7 +118,8 @@ class BackupCodec(private val iterations: Int = 600_000) {
 
     private companion object {
         val MAGIC = "AFBK".encodeToByteArray()
-        const val VERSION: Byte = 1
+        // 2: passou a incluir as capturas. O formato 1 continua sendo lido.
+        const val VERSION: Byte = 2
         const val SALT_BYTES = 16
         const val IV_BYTES = 12
         const val KEY_BITS = 256

@@ -17,6 +17,9 @@ android {
     }
 }
 
+// O teste de migração lê os esquemas exportados.
+android.sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
+
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
@@ -30,4 +33,5 @@ dependencies {
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.room.testing)
 }
