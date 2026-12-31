@@ -19,6 +19,8 @@ data class Snapshot(
     val settlements: List<SettlementEntity>,
     val imports: List<ImportBatchEntity>,
     val importItems: List<ImportItemEntity>,
+    val slips: List<SlipEntity>,
+    val subscriptions: List<SubscriptionEntity>,
 )
 
 /** Um lançamento gravado por uma importação; [previous] quando ele já existia. */
@@ -141,6 +143,40 @@ abstract class FinanceDao {
         deleteEntry(id)
     }
 
+    @Query("SELECT * FROM bill_slip ORDER BY commitmentId, month") abstract suspend fun slips(): List<SlipEntity>
+    @Query("SELECT * FROM subscription ORDER BY merchantKey")
+    abstract suspend fun subscriptions(): List<SubscriptionEntity>
+
+    @Insert abstract suspend fun insertSlips(items: List<SlipEntity>)
+    @Upsert abstract suspend fun upsert(slip: SlipEntity)
+    @Upsert abstract suspend fun upsert(subscription: SubscriptionEntity)
+    @Insert abstract suspend fun insertSubscriptions(items: List<SubscriptionEntity>)
+    @Query("DELETE FROM bill_slip WHERE commitmentId = :commitmentId AND month = :month")
+    abstract suspend fun deleteSlip(commitmentId: Long, month: String)
+    @Query("DELETE FROM bill_slip WHERE commitmentId = :commitmentId")
+    abstract suspend fun deleteSlipsOf(commitmentId: Long)
+    @Query("DELETE FROM subscription WHERE merchantKey = :key") abstract suspend fun deleteSubscription(key: String)
+    @Query("DELETE FROM subscription") abstract suspend fun clearSubscriptions()
+
+    /** A conta nova e o boleto dela, tudo ou nada. */
+    @Transaction
+    open suspend fun writeBill(commitment: CommitmentEntity, slip: SlipEntity): Long {
+        val id = upsert(commitment).takeIf { commitment.id == 0L } ?: commitment.id
+        upsert(slip.copy(commitmentId = id))
+        return id
+    }
+
+    /** Grava a conta e refaz o boleto dela, quando a edição muda o que ele diz. */
+    @Transaction
+    open suspend fun writeCommitment(commitment: CommitmentEntity, slips: List<SlipEntity>?): Long {
+        val id = upsert(commitment).takeIf { commitment.id == 0L } ?: commitment.id
+        if (slips != null) {
+            deleteSlipsOf(id)
+            insertSlips(slips)
+        }
+        return id
+    }
+
     @Insert abstract suspend fun insertCapture(item: CaptureEntity): Long
     @Insert abstract suspend fun insertCaptures(items: List<CaptureEntity>)
     @Query("DELETE FROM source_record") abstract suspend fun clearCaptures()
@@ -187,7 +223,7 @@ abstract class FinanceDao {
     open suspend fun snapshot() =
         Snapshot(
             accounts(), cards(), categories(), entries(), splits(), history(), captures(),
-            commitments(), settlements(), imports(), importItems(),
+            commitments(), settlements(), imports(), importItems(), slips(), subscriptions(),
         )
 
     /** Cria o lançamento e liga as capturas; se uma já foi tratada, nada é gravado. */
@@ -227,6 +263,7 @@ abstract class FinanceDao {
         // A ordem respeita as chaves estrangeiras; divisões e histórico saem junto com o lançamento.
         clearCaptures()
         clearImports()
+        clearSubscriptions()
         clearCommitments()
         clearEntries()
         clearAccounts()
@@ -243,5 +280,7 @@ abstract class FinanceDao {
         insertSettlements(data.settlements)
         insertImports(data.imports)
         insertImportItems(data.importItems)
+        insertSlips(data.slips)
+        insertSubscriptions(data.subscriptions)
     }
 }

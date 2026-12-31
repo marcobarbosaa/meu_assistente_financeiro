@@ -4,8 +4,15 @@ import android.app.Application
 import br.com.assistentefinanceiro.data.FinanceRepository
 import br.com.assistentefinanceiro.data.openDatabase
 import br.com.assistentefinanceiro.domain.capture.BankPackages
+import br.com.assistentefinanceiro.reminders.applyReminderSchedule
 
 class AssistantApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // Um encerramento forçado cancela o agendamento; abrir o app o refaz.
+        applyReminderSchedule(this)
+    }
+
     private val default by lazy { FinanceRepository(openDatabase(this)) }
 
     @Volatile

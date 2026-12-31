@@ -165,6 +165,28 @@ data class Settlement(
     val transactionId: Long? = null,
 )
 
+/**
+ * O boleto de um mês de uma conta a pagar. O valor e o vencimento dele substituem os previstos,
+ * para o mesmo compromisso não contar duas vezes.
+ */
+@Serializable
+data class BillSlip(
+    val commitmentId: Long,
+    @Serializable(YearMonthSerializer::class) val month: YearMonth,
+    val barcode: String,
+    val amount: Money,
+    @Serializable(LocalDateSerializer::class) val due: LocalDate,
+    /** Quando a linha foi copiada para pagar. Não confirma o pagamento. */
+    @Serializable(LocalDateSerializer::class) val sentOn: LocalDate? = null,
+    val cancelled: Boolean = false,
+)
+
+enum class SubscriptionStatus { ACTIVE, IGNORED, CANCELLED }
+
+/** A resposta do usuário sobre uma cobrança que se repete. As cobranças saem dos lançamentos. */
+@Serializable
+data class Subscription(val key: String, val name: String, val status: SubscriptionStatus)
+
 /** Um arquivo importado. */
 @Serializable
 data class ImportBatch(
@@ -203,4 +225,6 @@ data class Ledger(
     val settlements: List<Settlement> = emptyList(),
     val imports: List<ImportBatch> = emptyList(),
     val importItems: List<ImportItem> = emptyList(),
+    val slips: List<BillSlip> = emptyList(),
+    val subscriptions: List<Subscription> = emptyList(),
 )

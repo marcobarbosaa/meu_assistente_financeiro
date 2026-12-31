@@ -11,7 +11,7 @@ import br.com.assistentefinanceiro.domain.ledger.transferDraft
 import br.com.assistentefinanceiro.domain.ledger.transferPartner
 import br.com.assistentefinanceiro.domain.model.Ledger
 import br.com.assistentefinanceiro.domain.ledger.paymentDraft
-import br.com.assistentefinanceiro.domain.planning.pendingOccurrences
+import br.com.assistentefinanceiro.domain.planning.pendingOccurrence
 import br.com.assistentefinanceiro.domain.planning.settlementDraft
 import br.com.assistentefinanceiro.security.SecuritySettings
 import java.time.LocalDate
@@ -38,11 +38,14 @@ fun Route(
         "planning" -> PlanningScreen(ledger, navigator)
         "commitment" -> CommitmentFormScreen(id, ledger, viewModel, navigator)
         "pay" -> SettleScreen(id, checkNotNull(month), ledger, viewModel, navigator)
+        "newbill" -> BillFormScreen(ledger, viewModel, navigator)
+        "calendar" -> CalendarScreen(ledger, navigator)
+        "recurrences" -> RecurrencesScreen(ledger, viewModel, navigator)
+        "alerts" -> AlertsScreen(navigator)
         "paytx" -> {
             // Fixado na abertura: depois de gravar, o vencimento deixa de estar pendente.
             val occurrence = remember(route) {
-                ledger.pendingOccurrences(checkNotNull(month).atEndOfMonth())
-                    .firstOrNull { it.commitment.id == id && it.month == month }
+                ledger.pendingOccurrence(id, checkNotNull(month))
             }
             if (occurrence == null) {
                 Screen(title = "Vencimento", onBack = navigator.back) { Muted("Este vencimento já foi resolvido.") }

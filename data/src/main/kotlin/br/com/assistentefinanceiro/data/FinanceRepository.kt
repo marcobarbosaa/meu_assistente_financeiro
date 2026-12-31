@@ -2,6 +2,11 @@ package br.com.assistentefinanceiro.data
 
 import br.com.assistentefinanceiro.domain.backup.BackupCodec
 import br.com.assistentefinanceiro.domain.backup.BackupData
+import br.com.assistentefinanceiro.domain.billing.monthOfDue
+import br.com.assistentefinanceiro.domain.billing.validateSlip
+import br.com.assistentefinanceiro.domain.model.BillSlip
+import br.com.assistentefinanceiro.domain.model.Subscription
+import br.com.assistentefinanceiro.domain.model.SubscriptionStatus
 import br.com.assistentefinanceiro.domain.importing.ImportPlan
 import br.com.assistentefinanceiro.domain.importing.ImportTarget
 import br.com.assistentefinanceiro.domain.importing.balanceChange
@@ -50,7 +55,7 @@ class FinanceRepository(
     private val writes = Mutex()
 
     val ledger: Flow<Ledger> = db.invalidationTracker
-        .createFlow("account", "card", "category", "entry", "split", "source_record", "commitment", "settlement", "import_batch", "import_item")
+        .createFlow("account", "card", "category", "entry", "split", "source_record", "commitment", "settlement", "import_batch", "import_item", "bill_slip", "subscription")
         .map { dao.snapshot().toLedger() }
 
     suspend fun save(account: Account): Long = writes.withLock {
@@ -117,8 +122,69 @@ class FinanceRepository(
         require(errors.isEmpty()) { errors.joinToString(" ") { it.message } }
         val previous = dao.commitments().firstOrNull { it.id == commitment.id }
         if (previous != null && previous.kind != commitment.kind.name) dao.clearSettlementsOf(commitment.id)
-        dao.upsert(commitment.toEntity()).takeIf { commitment.id == 0L } ?: commitment.id
+        if (previous != null && previous.kind != commitment.kind.name) {
+            check(dao.slips().none { it.commitmentId == commitment.id }) {
+                "Exclua os boletos desta conta antes de mudar o tipo."
+            }
+        }
+        dao.writeCommitment(commitment.toEntity(), slipsAfter(commitment, previous))
     }
+
+    /**
+     * A conta única é o próprio boleto: mudar data ou valor muda os dois. `null` quando os boletos
+     * ficam como estão, inclusive os de uma conta que era mensal.
+     */
+    private suspend fun slipsAfter(commitment: Commitment, previous: CommitmentEntity?): List<SlipEntity>? {
+        if (previous == null || previous.monthly || commitment.monthly) return null
+        val own = dao.slips().filter { it.commitmentId == commitment.id }
+        val before = YearMonth.from(LocalDate.parse(previous.firstDue)).toString()
+        val moved = own.firstOrNull { it.month == before } ?: return null
+        val month = YearMonth.from(commitment.firstDue).toString()
+        return own.filter { it.month != before && it.month != month } +
+            moved.copy(month = month, amountCents = commitment.amount.cents, due = commitment.firstDue.toString())
+    }
+
+    /**
+     * Cadastra um boleto. Com [commitment] sem id, cria a conta única que ele paga; senão, ele passa a
+     * valer para o mês dele na conta prevista.
+     */
+    suspend fun addBill(commitment: Commitment, slip: BillSlip): Long = writes.withLock {
+        val errors = dao.snapshot().toLedger().validateSlip(slip, commitment)
+        check(errors.isEmpty()) { errors.joinToString(" ") { it.message } }
+        // A conta nova, ou a única já prevista, passa a ser o boleto; a mensal só muda naquele mês.
+        val once = commitment.id == 0L || !commitment.monthly
+        val account = if (once) {
+            commitment.copy(amount = slip.amount, firstDue = slip.due, monthly = false, lastDue = null, estimated = false)
+        } else {
+            commitment
+        }
+        val month = if (once) slip.monthOfDue() else slip.month
+        dao.writeBill(account.toEntity(), slip.copy(month = month).toEntity())
+    }
+
+    /** A linha foi levada ao banco: fica em verificação até haver evidência. */
+    suspend fun markSent(commitmentId: Long, month: YearMonth, date: LocalDate) =
+        // Vale a primeira cópia: copiar de novo não esconde um pagamento feito entre as duas.
+        changeSlip(commitmentId, month) { it.copy(sentOn = it.sentOn ?: date.toString()) }
+
+    suspend fun setCancelled(commitmentId: Long, month: YearMonth, cancelled: Boolean) =
+        changeSlip(commitmentId, month) { it.copy(cancelled = cancelled, sentOn = null) }
+
+    private suspend fun changeSlip(commitmentId: Long, month: YearMonth, change: (SlipEntity) -> SlipEntity) =
+        writes.withLock {
+            val slip = dao.slips().firstOrNull { it.commitmentId == commitmentId && it.month == month.toString() }
+            dao.upsert(change(checkNotNull(slip) { "Boleto não encontrado." }))
+        }
+
+    suspend fun removeSlip(commitmentId: Long, month: YearMonth) = writes.withLock {
+        dao.deleteSlip(commitmentId, month.toString())
+    }
+
+    suspend fun save(subscription: Subscription) = writes.withLock {
+        dao.upsert(subscription.toEntity())
+    }
+
+    suspend fun forgetSubscription(key: String) = writes.withLock { dao.deleteSubscription(key) }
 
     suspend fun deleteCommitment(id: Long) = writes.withLock { dao.deleteCommitment(id) }
 
@@ -255,6 +321,12 @@ private fun Commitment.toEntity() = CommitmentEntity(
     id, kind.name, description, amount.cents, firstDue.toString(), monthly, lastDue?.toString(), estimated,
 )
 
+private fun BillSlip.toEntity() = SlipEntity(
+    commitmentId, month.toString(), barcode, amount.cents, due.toString(), sentOn?.toString(), cancelled,
+)
+
+private fun Subscription.toEntity() = SubscriptionEntity(key, name, status.name)
+
 private fun Card.toEntity() = CardEntity(id, institutionId, name, limit?.cents, closingDay, dueDay)
 
 private fun ImportBatch.toEntity() =
@@ -329,6 +401,15 @@ private fun Snapshot.toLedger(): Ledger {
                 Money(it.adjustmentCents),
             )
         },
+        slips = slips.map {
+            BillSlip(
+                it.commitmentId, YearMonth.parse(it.month), it.barcode, Money(it.amountCents),
+                LocalDate.parse(it.due), it.sentOn?.let(LocalDate::parse), it.cancelled,
+            )
+        },
+        subscriptions = subscriptions.map {
+            Subscription(it.merchantKey, it.name, SubscriptionStatus.valueOf(it.status))
+        },
     )
 }
 
@@ -346,4 +427,6 @@ private fun BackupData.toSnapshot() = Snapshot(
     settlements = ledger.settlements.map { SettlementEntity(it.commitmentId, it.month.toString(), it.transactionId) },
     imports = ledger.imports.map { it.toEntity() },
     importItems = ledger.importItems.map { it.toEntity() },
+    slips = ledger.slips.map { it.toEntity() },
+    subscriptions = ledger.subscriptions.map { it.toEntity() },
 )

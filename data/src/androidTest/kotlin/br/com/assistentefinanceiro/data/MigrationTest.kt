@@ -97,4 +97,29 @@ class MigrationTest {
         }
         upgraded.close()
     }
+
+    @Test
+    fun phaseFourDataSurvivesTheUpgrade() {
+        instrumentation.targetContext.deleteDatabase(NAME)
+        helper.createDatabase(NAME, 4).apply {
+            execSQL(
+                "INSERT INTO commitment (id, kind, description, amountCents, firstDue, monthly, estimated) " +
+                    "VALUES (1, 'PAYABLE', 'Luz', 100, '2026-12-20', 1, 0)",
+            )
+            close()
+        }
+
+        val upgraded = helper.runMigrationsAndValidate(NAME, 5, true)
+
+        upgraded.query(
+            "SELECT (SELECT COUNT(*) FROM commitment), (SELECT COUNT(*) FROM bill_slip), " +
+                "(SELECT COUNT(*) FROM subscription)",
+        ).use {
+            it.moveToFirst()
+            assertEquals(1, it.getInt(0))
+            assertEquals(0, it.getInt(1))
+            assertEquals(0, it.getInt(2))
+        }
+        upgraded.close()
+    }
 }

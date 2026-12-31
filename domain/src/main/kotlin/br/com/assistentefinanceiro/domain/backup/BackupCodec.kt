@@ -4,6 +4,7 @@ import br.com.assistentefinanceiro.domain.ledger.TransactionError
 import br.com.assistentefinanceiro.domain.ledger.validate
 import br.com.assistentefinanceiro.domain.model.HistoryEntry
 import br.com.assistentefinanceiro.domain.model.Ledger
+import br.com.assistentefinanceiro.domain.money.Money
 import br.com.assistentefinanceiro.domain.planning.validate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -114,6 +115,16 @@ class BackupCodec(private val iterations: Int = 600_000) {
             lines.size == lines.toSet().size &&
             ledger.importItems.all { it.batchId in batches && it.transactionId in transactions }
         if (!importsOk) return false
+        val slips = ledger.slips
+        val billsOk = slips.map { it.commitmentId to it.month }.toSet().size == slips.size &&
+            slips.map { it.barcode }.toSet().size == slips.size &&
+            slips.all {
+                it.commitmentId in commitments && it.barcode.length == 44 && it.barcode.all(Char::isDigit) &&
+                    it.amount > Money(0) && it.amount.withinLimit
+            } &&
+            ledger.subscriptions.map { it.key }.toSet().size == ledger.subscriptions.size &&
+            ledger.subscriptions.all { it.key.isNotBlank() }
+        if (!billsOk) return false
         return unique(ledger.commitments.map { it.id }) &&
             ledger.commitments.all { it.validate().isEmpty() } &&
             settled.size == settled.toSet().size &&
@@ -142,8 +153,9 @@ class BackupCodec(private val iterations: Int = 600_000) {
 
     private companion object {
         val MAGIC = "AFBK".encodeToByteArray()
-        // 2: capturas. 3: contas a pagar e parcelas. 4: importações. Os anteriores continuam sendo lidos.
-        const val VERSION: Byte = 4
+        // 2: capturas. 3: contas a pagar e parcelas. 4: importações. 5: boletos e recorrências.
+        // Os anteriores continuam sendo lidos.
+        const val VERSION: Byte = 5
         const val SALT_BYTES = 16
         const val IV_BYTES = 12
         const val KEY_BITS = 256

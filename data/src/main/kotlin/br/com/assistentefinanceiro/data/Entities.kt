@@ -139,6 +139,30 @@ data class SettlementEntity(
     val transactionId: Long?,
 )
 
+/** O boleto de um mês de uma conta. Excluir a conta leva o boleto junto. */
+@Entity(
+    tableName = "bill_slip",
+    primaryKeys = ["commitmentId", "month"],
+    foreignKeys = [ForeignKey(CommitmentEntity::class, ["id"], ["commitmentId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["barcode"], unique = true)],
+)
+data class SlipEntity(
+    val commitmentId: Long,
+    val month: String,
+    val barcode: String,
+    val amountCents: Long,
+    val due: String,
+    val sentOn: String?,
+    val cancelled: Boolean,
+)
+
+@Entity(tableName = "subscription")
+data class SubscriptionEntity(
+    @PrimaryKey val merchantKey: String,
+    val name: String,
+    val status: String,
+)
+
 @Entity(
     tableName = "import_batch",
     foreignKeys = [

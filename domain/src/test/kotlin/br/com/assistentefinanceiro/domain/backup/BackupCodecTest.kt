@@ -3,7 +3,10 @@ package br.com.assistentefinanceiro.domain.backup
 import br.com.assistentefinanceiro.domain.expense
 import br.com.assistentefinanceiro.domain.ledger
 import br.com.assistentefinanceiro.domain.ledger.capture
+import br.com.assistentefinanceiro.domain.model.BillSlip
 import br.com.assistentefinanceiro.domain.model.Commitment
+import br.com.assistentefinanceiro.domain.model.Subscription
+import br.com.assistentefinanceiro.domain.model.SubscriptionStatus
 import br.com.assistentefinanceiro.domain.model.ImportBatch
 import br.com.assistentefinanceiro.domain.model.ImportItem
 import br.com.assistentefinanceiro.domain.model.Settlement
@@ -152,6 +155,26 @@ class BackupCodecTest {
 
     private fun bill(id: Long) =
         Commitment(id = id, description = "Internet", amount = Money(10_000), firstDue = today, monthly = true)
+
+    @Test
+    fun `boletos and recurrence answers travel with the backup, and broken ones are refused`() {
+        val slip = BillSlip(1, YearMonth.from(today), "1".repeat(44), Money(100), today)
+        val subscription = Subscription("streaming", "Streaming", SubscriptionStatus.ACTIVE)
+        val book = ledger().copy(commitments = listOf(bill(1)), slips = listOf(slip), subscriptions = listOf(subscription))
+
+        assertEquals(book, codec.decrypt(codec.encrypt(BackupData(book, emptyList()), password), password).ledger)
+
+        for (broken in listOf(
+            book.copy(commitments = emptyList()),
+            book.copy(slips = listOf(slip, slip.copy(month = slip.month.plusMonths(1)))),
+            book.copy(slips = listOf(slip, slip.copy(barcode = "2".repeat(44)))),
+            book.copy(slips = listOf(slip.copy(barcode = "1".repeat(43)))),
+            book.copy(slips = listOf(slip.copy(amount = Money(0)))),
+            book.copy(subscriptions = listOf(subscription, subscription)),
+        )) {
+            assertEquals(BackupProblem.INVALID_CONTENT, problem(codec.encrypt(BackupData(broken, emptyList()), password)))
+        }
+    }
 
     @Test
     fun `a backup made by the previous version still restores`() {

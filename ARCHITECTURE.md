@@ -47,7 +47,9 @@ Princípio: **evidência separada de movimentação**.
   (`installments`, `paidInstallments` e, no pagamento, a fatura quitada).
 - `commitment` (conta a pagar ou a receber, uma vez ou todo mês) e `settlement`
   (mês resolvido, com ou sem lançamento).
-- `bill` (boleto), `recurrence`, `subscription`: fase 5.
+- `bill_slip` (boleto): o boleto de um mês de um `commitment`; um boleto avulso cria a
+  própria conta. `subscription` guarda só a resposta sobre uma cobrança que se
+  repete; as cobranças saem dos lançamentos.
 - `budget`, `goal`, `goal_contribution`, `receivable`, `investment`.
 - `category`, `category_rule`, `import_batch`.
 
@@ -114,6 +116,27 @@ arquivos reais anonimizados.
 - Desfazer exclui o que a importação criou, inclusive o editado depois. Se uma
   importação posterior usa os mesmos lançamentos, ela é desfeita antes. Excluir
   um lançamento libera a linha para nova importação.
+
+### Boletos, calendário e recorrências
+Linha digitável ou código de barras, colados ou digitados, com os dígitos
+verificadores conferidos (layout FEBRABAN). Câmera, imagem e PDF esperam a
+aprovação de bibliotecas novas (CameraX, ML Kit, PdfBox).
+
+**Decisões minhas, podem mudar:**
+
+- O valor e o vencimento do boleto substituem os da conta prevista naquele mês
+  (na conta única, os da própria conta), para não contar duas vezes. Conta de
+  consumo não traz vencimento: você informa.
+- Contas previstas sem boleto até 20 dias da data são oferecidas, e é preciso
+  responder. Boleto parecido com fatura ou com conta já paga gera aviso.
+- Nada vira "pago" sozinho. Lançamento parecido marca "provavelmente pago";
+  copiar a linha, "pagamento em verificação" por até 3 dias após a primeira cópia.
+- Três cobranças mensais com o mesmo nome e valores até 30% diferentes viram
+  sugestão. Só cobrança em conta pode entrar nas contas previstas; no cartão ela
+  já está na fatura, e só vai ao calendário depois de confirmada como assinatura.
+- Avisos usam o agendador do próprio Android (sem biblioteca), começam
+  desligados, não levam valores e não aparecem na tela bloqueada. Há um aviso
+  antes, outro no dia e um só para os meses acumulados de uma conta.
 
 ## 6. Conciliação e regras financeiras
 

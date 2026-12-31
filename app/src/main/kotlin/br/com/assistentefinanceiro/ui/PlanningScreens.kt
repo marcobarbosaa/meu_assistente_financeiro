@@ -15,14 +15,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import br.com.assistentefinanceiro.MainViewModel
+import br.com.assistentefinanceiro.domain.billing.statusOf
 import br.com.assistentefinanceiro.domain.model.Commitment
 import br.com.assistentefinanceiro.domain.model.CommitmentKind
 import br.com.assistentefinanceiro.domain.model.Ledger
 import br.com.assistentefinanceiro.domain.money.Money
 import br.com.assistentefinanceiro.domain.planning.Horizon
 import br.com.assistentefinanceiro.domain.planning.Occurrence
-import br.com.assistentefinanceiro.domain.planning.likelyPaid
+import br.com.assistentefinanceiro.domain.planning.capturedPayment
 import br.com.assistentefinanceiro.domain.planning.paymentCandidates
+import br.com.assistentefinanceiro.domain.planning.pendingOccurrence
 import br.com.assistentefinanceiro.domain.planning.pendingOccurrences
 import br.com.assistentefinanceiro.domain.planning.validate
 import br.com.assistentefinanceiro.planning.PlanningSettings
@@ -30,18 +32,26 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
-private val FullDay = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+internal val FullDay = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 private val MonthName = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", PtBr)
 private const val DAYS_AHEAD = 60L
 private const val SETTLED_SHOWN = 6
 
-private fun Occurrence.describe(today: LocalDate, likelyPaid: Boolean = false) = listOfNotNull(
+private fun Occurrence.describe(today: LocalDate, evidence: String? = null) = listOfNotNull(
     "Vence ${due.format(ShortDay)}",
     "atrasada".takeIf { due < today },
     "a receber".takeIf { commitment.kind == CommitmentKind.RECEIVABLE },
-    "valor estimado".takeIf { commitment.estimated },
-    "parece já registrada".takeIf { likelyPaid },
+    "valor estimado".takeIf { estimated },
+    evidence,
 ).joinToString(", ")
+
+/** Notificação ainda na revisão não é lançamento: o texto não diz que já está registrada. */
+private fun Ledger.evidenceFor(occurrence: Occurrence): String? = when {
+    occurrence.commitment.kind != CommitmentKind.PAYABLE -> null
+    paymentCandidates(occurrence).isNotEmpty() -> "parece já registrada"
+    capturedPayment(occurrence) != null -> "há notificação parecida na revisão"
+    else -> null
+}
 
 @Composable
 fun PlanningScreen(ledger: Ledger, navigator: Navigator) {
@@ -55,15 +65,23 @@ fun PlanningScreen(ledger: Ledger, navigator: Navigator) {
         title = "Planejamento",
         action = { PrimaryButton("Adicionar conta a pagar", { navigator.open("commitment/0") }) },
     ) {
+        SecondaryButton("Adicionar boleto", { navigator.open("newbill/0") }, Modifier.padding(top = 12.dp))
+        ListRow("Calendário", "Vencimentos, faturas e recebimentos por data", onClick = { navigator.open("calendar/0") })
+        ListRow("Recorrências", "Assinaturas e cobranças que se repetem", onClick = { navigator.open("recurrences/0") })
+        ListRow("Alertas", "Aviso antes de vencer", onClick = { navigator.open("alerts/0") })
+
         Section("Próximos vencimentos")
         val upcoming = ledger.pendingOccurrences(today.plusDays(DAYS_AHEAD))
         if (upcoming.isEmpty()) Muted("Nada previsto para os próximos $DAYS_AHEAD dias.")
-        val likely = ledger.likelyPaid(today.plusDays(DAYS_AHEAD))
         upcoming.forEach {
             ListRow(
                 title = it.commitment.description,
-                subtitle = it.describe(today, it in likely),
-                value = it.commitment.amount.format(),
+                subtitle = if (it.slip == null) {
+                    it.describe(today, ledger.evidenceFor(it))
+                } else {
+                    "Boleto, vence ${it.due.format(ShortDay)}. ${ledger.statusOf(it, today).label}"
+                },
+                value = it.amount.format(),
                 onClick = { navigator.open("pay/${it.commitment.id}@${it.month}") },
             )
         }
@@ -158,6 +176,19 @@ fun CommitmentFormScreen(id: Long, ledger: Ledger, viewModel: MainViewModel, nav
             if (id != 0L) SecondaryButton("Excluir", { confirmingDelete = true })
         }
 
+        val cancelled = ledger.slips.filter { it.commitmentId == id && it.cancelled }
+        if (cancelled.isNotEmpty()) {
+            Section("Boletos cancelados")
+            cancelled.forEach {
+                ListRow(
+                    title = "Vencimento ${it.due.format(FullDay)}",
+                    subtitle = it.amount.format(),
+                    value = "Reativar",
+                    onClick = { viewModel.run { setCancelled(id, it.month, false) } },
+                )
+            }
+        }
+
         val settled = ledger.settlements.filter { it.commitmentId == id }.sortedByDescending { it.month }
         if (settled.isNotEmpty()) {
             Section("Resolvidas")
@@ -197,10 +228,10 @@ fun CommitmentFormScreen(id: Long, ledger: Ledger, viewModel: MainViewModel, nav
 @Composable
 fun SettleScreen(id: Long, month: YearMonth, ledger: Ledger, viewModel: MainViewModel, navigator: Navigator) {
     val today = LocalDate.now()
-    val occurrence = ledger.pendingOccurrences(month.atEndOfMonth()).firstOrNull {
-        it.commitment.id == id && it.month == month
-    }
+    val occurrence = ledger.pendingOccurrence(id, month)
     var confirming by rememberSaveable { mutableStateOf(false) }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    var cancelling by rememberSaveable { mutableStateOf(false) }
 
     Screen(title = occurrence?.commitment?.description ?: "Vencimento", onBack = navigator.back) {
         if (occurrence == null) {
@@ -209,7 +240,8 @@ fun SettleScreen(id: Long, month: YearMonth, ledger: Ledger, viewModel: MainView
         }
         val receivable = occurrence.commitment.kind == CommitmentKind.RECEIVABLE
         Muted(occurrence.describe(today))
-        AmountLine("Valor previsto", occurrence.commitment.amount, emphasis = true)
+        AmountLine(if (occurrence.slip == null) "Valor previsto" else "Valor", occurrence.amount, emphasis = true)
+        BoletoSection(occurrence, ledger, viewModel, navigator)
         PrimaryButton(
             if (receivable) "Registrar recebimento" else "Registrar pagamento",
             { navigator.open("paytx/$id@$month") },
@@ -231,6 +263,45 @@ fun SettleScreen(id: Long, month: YearMonth, ledger: Ledger, viewModel: MainView
             if (receivable) "Já recebi, sem lançamento" else "Já foi pago, sem lançamento",
             { confirming = true },
             Modifier.padding(top = 16.dp),
+        )
+        if (occurrence.slip != null) {
+            SecondaryButton("Cancelar boleto", { cancelling = true }, Modifier.padding(top = 8.dp))
+            SecondaryButton("Excluir boleto", { removing = true }, Modifier.padding(top = 8.dp))
+        }
+    }
+
+    if (cancelling) {
+        ConfirmDialog(
+            title = "Cancelar boleto?",
+            text = if (occurrence?.commitment?.monthly == true) {
+                "A cobrança deste mês deixa de contar. Se o boleto só foi reemitido, exclua este e cadastre o novo."
+            } else {
+                "A cobrança deixa de contar. Dá para reativar na conta."
+            },
+            confirm = "Cancelar boleto",
+            onConfirm = {
+                cancelling = false
+                viewModel.submit { setCancelled(id, month, true) }
+            },
+            onDismiss = { cancelling = false },
+        )
+    }
+
+    if (removing) {
+        val monthly = occurrence?.commitment?.monthly == true
+        ConfirmDialog(
+            title = "Excluir boleto?",
+            text = if (monthly) {
+                "A conta continua prevista, sem o boleto deste mês."
+            } else {
+                "A conta deste boleto sai junto. Lançamentos já registrados continuam."
+            },
+            confirm = "Excluir",
+            onConfirm = {
+                removing = false
+                viewModel.submit { if (monthly) removeSlip(id, month) else deleteCommitment(id) }
+            },
+            onDismiss = { removing = false },
         )
     }
 

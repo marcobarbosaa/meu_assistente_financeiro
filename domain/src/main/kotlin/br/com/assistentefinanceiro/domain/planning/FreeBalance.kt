@@ -106,16 +106,16 @@ fun Ledger.freeBalance(today: LocalDate, options: PlanningOptions): FreeBalance 
         end = end,
         balance = free.map { balanceOf(it, today) }.total(),
         invoices = due.map { it.first.remaining }.total(),
-        commitments = payable.map { it.commitment.amount }.total(),
+        commitments = payable.map { it.amount }.total(),
         scheduled = scheduled + beyondInvoices,
         receivables = if (options.includeReceivables) {
-            incoming + expected.map { it.commitment.amount }.total()
+            incoming + expected.map { it.amount }.total()
         } else {
             Money(0)
         },
         laterInstallments = later.map { it.first.remaining }.total(),
-        estimated = payable.any { it.commitment.estimated },
-        receivablesEstimated = expected.any { it.commitment.estimated },
+        estimated = payable.any { it.estimated },
+        receivablesEstimated = expected.any { it.estimated },
     )
 }
 

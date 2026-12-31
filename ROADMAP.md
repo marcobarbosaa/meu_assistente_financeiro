@@ -29,9 +29,10 @@ documentos atualizados. A seguinte só começa depois disso.
     linha de cabeçalho do CSV; escolher a conta num OFX com várias (hoje é
     recusado); recalcular o ajuste de "manter o saldo" quando o valor é editado;
     mensagem própria se a conta original de um lançamento convertido foi excluída.
-- [ ] **5. Contas a pagar**: boletos (linha digitável, código de barras, PDF,
-  imagem, dígitos verificadores), pagamento assistido, calendário, recorrências
-  e assinaturas, alertas.
+- [ ] **5. Contas a pagar**
+  - [x] Linha digitável e código de barras (digitados ou colados), dígitos
+    verificadores, pagamento assistido, calendário, recorrências, alertas.
+  - [ ] Câmera, imagem e PDF: dependem de aprovar bibliotecas novas.
 - [ ] **6. Planejamento**: orçamentos, metas, valores a receber.
 - [ ] **7. Captura complementar**: OCR, compartilhamento, comprovantes de
   e-mail, widget.
