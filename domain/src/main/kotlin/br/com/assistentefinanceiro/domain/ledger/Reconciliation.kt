@@ -35,8 +35,8 @@ private fun compatible(suggested: TransactionType?, actual: TransactionType) = w
     actual -> true
     // Do lado da conta, o pagamento de fatura chega como saída.
     TransactionType.EXPENSE -> actual == TransactionType.TRANSFER || actual == TransactionType.CARD_PAYMENT
-    // Uma das pontas de uma transferência própria chega como entrada.
-    TransactionType.INCOME -> actual == TransactionType.TRANSFER
+    // Uma das pontas de uma transferência própria chega como entrada, e o que devolveram, como estorno.
+    TransactionType.INCOME -> actual == TransactionType.TRANSFER || actual == TransactionType.REFUND
     else -> false
 }
 
@@ -76,9 +76,11 @@ fun Ledger.transferPartner(record: CaptureRecord): CaptureRecord? {
 /** A outra ponta de uma transferência própria que já foi registrada como receita ou despesa. */
 fun Ledger.counterpartFor(record: CaptureRecord): Transaction? {
     val wanted = Opposite[record.suggestedType] ?: return null
+    // O que paga uma dívida de alguém não é ponta de transferência própria.
+    val received = receivablePayments.mapNotNull { it.transactionId }.toSet()
     return transactions.filter { item ->
         val account = accounts.firstOrNull { it.id == item.accountId }
-        item.type == wanted &&
+        item.type == wanted && item.id !in received &&
             item.amount == record.amount &&
             account != null &&
             account.institutionId != record.institutionId &&

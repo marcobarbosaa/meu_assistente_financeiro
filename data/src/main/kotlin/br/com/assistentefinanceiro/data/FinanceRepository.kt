@@ -19,6 +19,12 @@ import br.com.assistentefinanceiro.domain.ledger.changesBetween
 import br.com.assistentefinanceiro.domain.ledger.isRepeat
 import br.com.assistentefinanceiro.domain.ledger.validate
 import br.com.assistentefinanceiro.domain.model.Account
+import br.com.assistentefinanceiro.domain.model.Budget
+import br.com.assistentefinanceiro.domain.model.Goal
+import br.com.assistentefinanceiro.domain.model.GoalEntry
+import br.com.assistentefinanceiro.domain.model.Receivable
+import br.com.assistentefinanceiro.domain.model.ReceivableKind
+import br.com.assistentefinanceiro.domain.model.ReceivablePayment
 import br.com.assistentefinanceiro.domain.model.CaptureRecord
 import br.com.assistentefinanceiro.domain.model.Card
 import br.com.assistentefinanceiro.domain.model.Category
@@ -33,6 +39,12 @@ import br.com.assistentefinanceiro.domain.model.Transaction
 import br.com.assistentefinanceiro.domain.model.TransactionType
 import br.com.assistentefinanceiro.domain.money.Money
 import br.com.assistentefinanceiro.domain.planning.validate
+import br.com.assistentefinanceiro.domain.planning.outstanding
+import br.com.assistentefinanceiro.domain.planning.paidOf
+import br.com.assistentefinanceiro.domain.planning.receivedAs
+import br.com.assistentefinanceiro.domain.planning.usedTransactions
+import br.com.assistentefinanceiro.domain.planning.validateEntry
+import br.com.assistentefinanceiro.domain.planning.validatePayment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -55,7 +67,10 @@ class FinanceRepository(
     private val writes = Mutex()
 
     val ledger: Flow<Ledger> = db.invalidationTracker
-        .createFlow("account", "card", "category", "entry", "split", "source_record", "commitment", "settlement", "import_batch", "import_item", "bill_slip", "subscription")
+        .createFlow(
+            "account", "card", "category", "entry", "split", "source_record", "commitment", "settlement", "import_batch", "import_item", "bill_slip", "subscription",
+            "budget", "goal", "goal_entry", "receivable", "receivable_payment",
+        )
         .map { dao.snapshot().toLedger() }
 
     suspend fun save(account: Account): Long = writes.withLock {
@@ -201,7 +216,7 @@ class FinanceRepository(
     suspend fun settle(commitmentId: Long, month: YearMonth, transactionId: Long?) = writes.withLock {
         val book = dao.snapshot().toLedger()
         book.checkOpen(commitmentId, month)
-        check(transactionId == null || book.settlements.none { it.transactionId == transactionId }) {
+        check(transactionId == null || transactionId !in book.usedTransactions()) {
             "Este lançamento já paga outra conta."
         }
         book.transactions.firstOrNull { it.id == transactionId }?.let { book.checkKind(commitmentId, it.type) }
@@ -290,6 +305,103 @@ class FinanceRepository(
         dao.undoImport(batch.toEntity(), items.filter { it.created }.map { it.transactionId }, restore)
     }
 
+    /** Um por categoria e mês: gravar de novo substitui. */
+    suspend fun save(budget: Budget): Long = writes.withLock {
+        val errors = budget.validate()
+        require(errors.isEmpty()) { errors.joinToString(" ") { it.message } }
+        val same = dao.budgets().firstOrNull {
+            it.categoryId == budget.categoryId && it.month == budget.month.toString()
+        }
+        val id = same?.id ?: 0
+        dao.upsert(budget.copy(id = id).toEntity()).takeIf { id == 0L } ?: id
+    }
+
+    suspend fun save(goal: Goal): Long = writes.withLock {
+        val errors = goal.validate()
+        require(errors.isEmpty()) { errors.joinToString(" ") { it.message } }
+        dao.upsert(goal.toEntity()).takeIf { goal.id == 0L } ?: goal.id
+    }
+
+    suspend fun deleteGoal(id: Long) = writes.withLock { dao.deleteGoal(id) }
+
+    suspend fun add(entry: GoalEntry): Long = writes.withLock {
+        val errors = dao.snapshot().toLedger().validateEntry(entry)
+        check(errors.isEmpty()) { errors.joinToString(" ") { it.message } }
+        dao.upsert(entry.copy(id = 0).toEntity())
+    }
+
+    suspend fun deleteGoalEntry(id: Long) = writes.withLock {
+        val entries = dao.goalEntries()
+        val entry = entries.firstOrNull { it.id == id } ?: return@withLock
+        val left = entries.filter { it.goalId == entry.goalId && it.id != id }.sumOf { it.amountCents }
+        check(left >= 0) { "Sem este aporte, as retiradas passariam do guardado. Exclua a retirada antes." }
+        dao.deleteGoalEntry(id)
+    }
+
+    suspend fun save(receivable: Receivable): Long = writes.withLock {
+        val errors = receivable.validate()
+        require(errors.isEmpty()) { errors.joinToString(" ") { it.message } }
+        val book = dao.snapshot().toLedger()
+        val previous = book.receivables.firstOrNull { it.id == receivable.id }
+        // Só a redução é barrada: um lançamento ligado pode ter sido aumentado depois.
+        val lowered = previous != null && receivable.amount < previous.amount
+        check(!lowered || book.paidOf(receivable) <= receivable.amount) {
+            "O valor não pode ser menor do que o já recebido."
+        }
+        dao.upsert(receivable.toEntity()).takeIf { receivable.id == 0L } ?: receivable.id
+    }
+
+    suspend fun deleteReceivable(id: Long) = writes.withLock { dao.deleteReceivable(id) }
+
+    /** Cria o lançamento do que entrou e abate da dívida. */
+    suspend fun receive(receivableId: Long, transaction: Transaction): Long = writes.withLock {
+        require(transaction.id == 0L)
+        val book = dao.snapshot().toLedger()
+        val payment = book.checkedPayment(receivableId, transaction.amount, transaction.date, transaction.type)
+        dao.receive(payment, transaction.toEntity(), splitsOf(transaction), changes(book, transaction))
+    }
+
+    /** Abate com um lançamento que já existe, ou sem lançamento o que ainda falta. */
+    suspend fun markReceived(receivableId: Long, transactionId: Long?, date: LocalDate) = writes.withLock {
+        val book = dao.snapshot().toLedger()
+        val existing = transactionId?.let { id ->
+            check(id !in book.usedTransactions()) { "Este lançamento já paga outra conta." }
+            checkNotNull(book.transactions.firstOrNull { it.id == id }) { "Lançamento não encontrado." }
+        }
+        val receivable = checkNotNull(book.receivables.firstOrNull { it.id == receivableId }) { "Registro não encontrado." }
+        // Entrou como receita, mas devolve o que saiu: ao ligar, vira estorno.
+        val refunds = receivable.kind.receivedAs == TransactionType.REFUND
+        val fixed = existing?.takeIf { refunds && it.type == TransactionType.INCOME }
+            ?.copy(type = TransactionType.REFUND)
+        val payment = book.checkedPayment(
+            receivableId, existing?.amount ?: book.outstanding(receivable), existing?.date ?: date,
+            (fixed ?: existing)?.type ?: receivable.kind.receivedAs,
+        )
+        if (fixed == null) {
+            dao.upsert(payment.copy(transactionId = transactionId))
+        } else {
+            dao.receive(payment, fixed.toEntity(), splitsOf(fixed), changes(book, fixed))
+        }
+        Unit
+    }
+
+    suspend fun removePayment(id: Long) = writes.withLock { dao.deleteReceivablePayment(id) }
+
+    private fun Ledger.checkedPayment(
+        receivableId: Long,
+        amount: Money,
+        date: LocalDate,
+        type: TransactionType,
+    ): ReceivablePaymentEntity {
+        val receivable = checkNotNull(receivables.firstOrNull { it.id == receivableId }) { "Registro não encontrado." }
+        val expected = receivable.kind.receivedAs
+        check(type == expected) { "Este valor só é recebido por um lançamento de ${expected.label.lowercase()}." }
+        val payment = ReceivablePayment(0, receivableId, amount, date)
+        val errors = validatePayment(payment)
+        check(errors.isEmpty()) { errors.joinToString(" ") { it.message } }
+        return payment.toEntity()
+    }
+
     suspend fun history(transactionId: Long): List<HistoryEntry> =
         dao.historyOf(transactionId).map { it.toModel() }
 
@@ -326,6 +438,20 @@ private fun BillSlip.toEntity() = SlipEntity(
 )
 
 private fun Subscription.toEntity() = SubscriptionEntity(key, name, status.name)
+
+private fun Budget.toEntity() = BudgetEntity(id, categoryId, month.toString(), amount.cents, recurring)
+
+private fun Goal.toEntity() =
+    GoalEntity(id, name, target.cents, deadline?.toString(), monthly?.cents, accountId)
+
+private fun GoalEntry.toEntity() = GoalEntryEntity(id, goalId, amount.cents, date.toString())
+
+private fun Receivable.toEntity() = ReceivableEntity(
+    id, kind.name, person, description, amount.cents, since.toString(), due?.toString(), transactionId, writtenOff,
+)
+
+private fun ReceivablePayment.toEntity() =
+    ReceivablePaymentEntity(id, receivableId, amount.cents, date.toString(), transactionId)
 
 private fun Card.toEntity() = CardEntity(id, institutionId, name, limit?.cents, closingDay, dueDay)
 
@@ -410,6 +536,27 @@ private fun Snapshot.toLedger(): Ledger {
         subscriptions = subscriptions.map {
             Subscription(it.merchantKey, it.name, SubscriptionStatus.valueOf(it.status))
         },
+        budgets = budgets.map {
+            Budget(it.id, it.categoryId, YearMonth.parse(it.month), Money(it.amountCents), it.recurring)
+        },
+        goals = goals.map {
+            Goal(
+                it.id, it.name, Money(it.targetCents), it.deadline?.let(LocalDate::parse),
+                it.monthlyCents?.let(::Money), it.accountId,
+            )
+        },
+        goalEntries = goalEntries.map {
+            GoalEntry(it.id, it.goalId, Money(it.amountCents), LocalDate.parse(it.date))
+        },
+        receivables = receivables.map {
+            Receivable(
+                it.id, ReceivableKind.valueOf(it.kind), it.person, it.description, Money(it.amountCents),
+                LocalDate.parse(it.since), it.due?.let(LocalDate::parse), it.transactionId, it.writtenOff,
+            )
+        },
+        receivablePayments = receivablePayments.map {
+            ReceivablePayment(it.id, it.receivableId, Money(it.amountCents), LocalDate.parse(it.date), it.transactionId)
+        },
     )
 }
 
@@ -429,4 +576,9 @@ private fun BackupData.toSnapshot() = Snapshot(
     importItems = ledger.importItems.map { it.toEntity() },
     slips = ledger.slips.map { it.toEntity() },
     subscriptions = ledger.subscriptions.map { it.toEntity() },
+    budgets = ledger.budgets.map { it.toEntity() },
+    goals = ledger.goals.map { it.toEntity() },
+    goalEntries = ledger.goalEntries.map { it.toEntity() },
+    receivables = ledger.receivables.map { it.toEntity() },
+    receivablePayments = ledger.receivablePayments.map { it.toEntity() },
 )

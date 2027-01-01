@@ -20,13 +20,19 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ImportItemEntity::class,
         SlipEntity::class,
         SubscriptionEntity::class,
+        BudgetEntity::class,
+        GoalEntity::class,
+        GoalEntryEntity::class,
+        ReceivableEntity::class,
+        ReceivablePaymentEntity::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {

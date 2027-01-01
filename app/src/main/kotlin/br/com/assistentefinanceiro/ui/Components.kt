@@ -116,6 +116,8 @@ fun ListRow(
     value: String? = null,
     valueColor: Color = MaterialTheme.colorScheme.onBackground,
     onClick: (() -> Unit)? = null,
+    /** O que pertence à linha e fica antes da divisória, como uma barra de progresso. */
+    below: (@Composable () -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }) {
         Row(
@@ -137,6 +139,7 @@ fun ListRow(
                 Text(value, style = MaterialTheme.typography.titleSmall, color = valueColor, textAlign = TextAlign.End)
             }
         }
+        below?.invoke()
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }

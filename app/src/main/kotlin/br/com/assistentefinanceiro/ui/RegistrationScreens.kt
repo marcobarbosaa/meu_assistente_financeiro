@@ -108,7 +108,10 @@ fun AccountFormScreen(id: Long, ledger: Ledger, viewModel: MainViewModel, naviga
     if (confirmingDelete) {
         ConfirmDialog(
             title = "Excluir conta?",
-            text = "Só é possível excluir uma conta sem lançamentos.",
+            // A meta sem conta passa a contar como dinheiro dentro do saldo livre.
+            text = "Só é possível excluir uma conta sem lançamentos." +
+                ledger.goals.filter { it.accountId == id && ledger.accounts.any { a -> a.id == id && !a.inFreeBalance } }
+                    .joinToString("") { " O guardado da meta ${it.name} passa a descontar do saldo livre." },
             confirm = "Excluir",
             onConfirm = {
                 confirmingDelete = false
@@ -254,7 +257,7 @@ fun CategoriesScreen(ledger: Ledger, viewModel: MainViewModel, navigator: Naviga
     deleting?.let { id ->
         ConfirmDialog(
             title = "Excluir categoria?",
-            text = "Os lançamentos dela ficam sem categoria. Não dá para desfazer.",
+            text = "Os lançamentos dela ficam sem categoria e os orçamentos dela são excluídos. Não dá para desfazer.",
             confirm = "Excluir",
             onConfirm = {
                 deleting = null

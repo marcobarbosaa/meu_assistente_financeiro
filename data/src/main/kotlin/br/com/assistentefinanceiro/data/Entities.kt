@@ -198,3 +198,77 @@ data class ImportItemEntity(
     val previous: String?,
     val adjustmentCents: Long = 0,
 )
+
+/** `categoryId` nulo é o orçamento geral; a unicidade por categoria e mês é garantida no repositório. */
+@Entity(
+    tableName = "budget",
+    foreignKeys = [ForeignKey(CategoryEntity::class, ["id"], ["categoryId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("categoryId")],
+)
+data class BudgetEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val categoryId: Long?,
+    val month: String,
+    val amountCents: Long,
+    val recurring: Boolean,
+)
+
+@Entity(
+    tableName = "goal",
+    foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], onDelete = ForeignKey.SET_NULL)],
+    indices = [Index("accountId")],
+)
+data class GoalEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val targetCents: Long,
+    val deadline: String?,
+    val monthlyCents: Long?,
+    val accountId: Long?,
+)
+
+@Entity(
+    tableName = "goal_entry",
+    foreignKeys = [ForeignKey(GoalEntity::class, ["id"], ["goalId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("goalId")],
+)
+data class GoalEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val goalId: Long,
+    val amountCents: Long,
+    val date: String,
+)
+
+@Entity(
+    tableName = "receivable",
+    foreignKeys = [ForeignKey(EntryEntity::class, ["id"], ["transactionId"], onDelete = ForeignKey.SET_NULL)],
+    indices = [Index("transactionId")],
+)
+data class ReceivableEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val kind: String,
+    val person: String,
+    val description: String,
+    val amountCents: Long,
+    val since: String,
+    val due: String?,
+    val transactionId: Long?,
+    val writtenOff: Boolean,
+)
+
+/** Excluir o lançamento leva o pagamento junto e a dívida volta a ficar em aberto. */
+@Entity(
+    tableName = "receivable_payment",
+    foreignKeys = [
+        ForeignKey(ReceivableEntity::class, ["id"], ["receivableId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(EntryEntity::class, ["id"], ["transactionId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("receivableId"), Index("transactionId", unique = true)],
+)
+data class ReceivablePaymentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val receivableId: Long,
+    val amountCents: Long,
+    val date: String,
+    val transactionId: Long?,
+)

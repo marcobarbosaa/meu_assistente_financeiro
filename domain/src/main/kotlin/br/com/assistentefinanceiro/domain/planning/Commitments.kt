@@ -80,7 +80,7 @@ fun Ledger.paymentCandidates(occurrence: Occurrence): List<Transaction> {
         CommitmentKind.PAYABLE -> TransactionType.EXPENSE
         CommitmentKind.RECEIVABLE -> TransactionType.INCOME
     }
-    val used = settlements.mapNotNull { it.transactionId }.toSet()
+    val used = usedTransactions()
     val expected = occurrence.amount.cents
     // Valor variável aceita diferença de até 30%.
     val tolerance = if (occurrence.estimated) expected * 3 / 10 else 0

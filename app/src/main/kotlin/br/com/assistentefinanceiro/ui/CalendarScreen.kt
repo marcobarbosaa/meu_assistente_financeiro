@@ -99,6 +99,7 @@ fun CalendarScreen(ledger: Ledger, navigator: Navigator) {
                     entry.cardId != null -> "invoices/${entry.cardId}"
                     entry.commitmentId != null && !entry.done -> "pay/${entry.commitmentId}@${entry.month}"
                     entry.commitmentId != null -> "commitment/${entry.commitmentId}"
+                    entry.receivableId != null -> "receivable/${entry.receivableId}"
                     entry.kind == CalendarKind.SUBSCRIPTION -> "recurrences/0"
                     else -> null
                 }

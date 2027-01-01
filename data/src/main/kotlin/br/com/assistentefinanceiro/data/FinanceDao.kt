@@ -21,6 +21,11 @@ data class Snapshot(
     val importItems: List<ImportItemEntity>,
     val slips: List<SlipEntity>,
     val subscriptions: List<SubscriptionEntity>,
+    val budgets: List<BudgetEntity>,
+    val goals: List<GoalEntity>,
+    val goalEntries: List<GoalEntryEntity>,
+    val receivables: List<ReceivableEntity>,
+    val receivablePayments: List<ReceivablePaymentEntity>,
 )
 
 /** Um lançamento gravado por uma importação; [previous] quando ele já existia. */
@@ -158,6 +163,53 @@ abstract class FinanceDao {
     @Query("DELETE FROM subscription WHERE merchantKey = :key") abstract suspend fun deleteSubscription(key: String)
     @Query("DELETE FROM subscription") abstract suspend fun clearSubscriptions()
 
+    @Query("SELECT * FROM budget ORDER BY month, id") abstract suspend fun budgets(): List<BudgetEntity>
+    @Upsert abstract suspend fun upsert(item: BudgetEntity): Long
+    @Insert abstract suspend fun insertBudgets(items: List<BudgetEntity>)
+    @Query("DELETE FROM budget WHERE id = :id") abstract suspend fun deleteBudget(id: Long)
+    @Query("DELETE FROM budget") abstract suspend fun clearBudgets()
+
+    @Query("SELECT * FROM goal ORDER BY id") abstract suspend fun goals(): List<GoalEntity>
+    @Upsert abstract suspend fun upsert(item: GoalEntity): Long
+    @Insert abstract suspend fun insertGoals(items: List<GoalEntity>)
+    @Query("DELETE FROM goal WHERE id = :id") abstract suspend fun deleteGoal(id: Long)
+    @Query("DELETE FROM goal") abstract suspend fun clearGoals()
+
+    @Query("SELECT * FROM goal_entry ORDER BY id") abstract suspend fun goalEntries(): List<GoalEntryEntity>
+    @Upsert abstract suspend fun upsert(item: GoalEntryEntity): Long
+    @Insert abstract suspend fun insertGoalEntries(items: List<GoalEntryEntity>)
+    @Query("DELETE FROM goal_entry WHERE id = :id") abstract suspend fun deleteGoalEntry(id: Long)
+    @Query("DELETE FROM goal_entry") abstract suspend fun clearGoalEntries()
+
+    @Query("SELECT * FROM receivable ORDER BY id") abstract suspend fun receivables(): List<ReceivableEntity>
+    @Upsert abstract suspend fun upsert(item: ReceivableEntity): Long
+    @Insert abstract suspend fun insertReceivables(items: List<ReceivableEntity>)
+    @Query("DELETE FROM receivable WHERE id = :id") abstract suspend fun deleteReceivable(id: Long)
+    @Query("DELETE FROM receivable") abstract suspend fun clearReceivables()
+
+    @Query("SELECT * FROM receivable_payment ORDER BY id") abstract suspend fun receivablePayments(): List<ReceivablePaymentEntity>
+    @Upsert abstract suspend fun upsert(item: ReceivablePaymentEntity): Long
+    @Insert abstract suspend fun insertReceivablePayments(items: List<ReceivablePaymentEntity>)
+    @Query("DELETE FROM receivable_payment WHERE id = :id") abstract suspend fun deleteReceivablePayment(id: Long)
+    @Query("DELETE FROM receivable_payment") abstract suspend fun clearReceivablePayments()
+
+    /** Um lançamento que deixou de ser entrada não paga dívida. */
+    @Query("DELETE FROM receivable_payment WHERE transactionId = :entryId AND :type NOT IN ('INCOME', 'REFUND')")
+    abstract suspend fun releaseMismatchedPayment(entryId: Long, type: String)
+
+    /** Cria o lançamento e registra o pagamento da dívida, tudo ou nada. */
+    @Transaction
+    open suspend fun receive(
+        payment: ReceivablePaymentEntity,
+        entry: EntryEntity,
+        splits: List<SplitEntity>,
+        changes: List<HistoryEntity>,
+    ): Long {
+        val id = saveEntry(entry, splits, changes)
+        upsert(payment.copy(transactionId = id))
+        return id
+    }
+
     /** A conta nova e o boleto dela, tudo ou nada. */
     @Transaction
     open suspend fun writeBill(commitment: CommitmentEntity, slip: SlipEntity): Long {
@@ -224,6 +276,7 @@ abstract class FinanceDao {
         Snapshot(
             accounts(), cards(), categories(), entries(), splits(), history(), captures(),
             commitments(), settlements(), imports(), importItems(), slips(), subscriptions(),
+            budgets(), goals(), goalEntries(), receivables(), receivablePayments(),
         )
 
     /** Cria o lançamento e liga as capturas; se uma já foi tratada, nada é gravado. */
@@ -247,6 +300,7 @@ abstract class FinanceDao {
         insertSplits(splits.map { it.copy(entryId = id) })
         insertHistory(changes)
         reopenMismatched(id, entry.type)
+        releaseMismatchedPayment(id, entry.type)
         return id
     }
 
@@ -265,6 +319,9 @@ abstract class FinanceDao {
         clearImports()
         clearSubscriptions()
         clearCommitments()
+        clearBudgets()
+        clearGoals()
+        clearReceivables()
         clearEntries()
         clearAccounts()
         clearCards()
@@ -282,5 +339,10 @@ abstract class FinanceDao {
         insertImportItems(data.importItems)
         insertSlips(data.slips)
         insertSubscriptions(data.subscriptions)
+        insertBudgets(data.budgets)
+        insertGoals(data.goals)
+        insertGoalEntries(data.goalEntries)
+        insertReceivables(data.receivables)
+        insertReceivablePayments(data.receivablePayments)
     }
 }

@@ -125,6 +125,27 @@ class BackupCodec(private val iterations: Int = 600_000) {
             ledger.subscriptions.map { it.key }.toSet().size == ledger.subscriptions.size &&
             ledger.subscriptions.all { it.key.isNotBlank() }
         if (!billsOk) return false
+        val goals = ledger.goals.map { it.id }.toSet()
+        val receivables = ledger.receivables.map { it.id }.toSet()
+        val received = ledger.receivablePayments.mapNotNull { it.transactionId }
+        val planningOk = unique(ledger.budgets.map { it.id }) &&
+            ledger.budgets.map { it.categoryId to it.month }.toSet().size == ledger.budgets.size &&
+            ledger.budgets.all { (it.categoryId == null || it.categoryId in categories) && it.validate().isEmpty() } &&
+            unique(ledger.goals.map { it.id }) &&
+            ledger.goals.all { (it.accountId == null || it.accountId in accounts) && it.validate().isEmpty() } &&
+            unique(ledger.goalEntries.map { it.id }) &&
+            ledger.goalEntries.all { it.goalId in goals && it.amount != Money(0) && it.amount.withinLimit } &&
+            unique(ledger.receivables.map { it.id }) &&
+            ledger.receivables.all {
+                (it.transactionId == null || it.transactionId in transactions) && it.validate().isEmpty()
+            } &&
+            unique(ledger.receivablePayments.map { it.id }) &&
+            ledger.receivablePayments.all {
+                it.receivableId in receivables && it.amount > Money(0) && it.amount.withinLimit &&
+                    (it.transactionId == null || it.transactionId in transactions)
+            } &&
+            (payments + received).size == (payments + received).toSet().size
+        if (!planningOk) return false
         return unique(ledger.commitments.map { it.id }) &&
             ledger.commitments.all { it.validate().isEmpty() } &&
             settled.size == settled.toSet().size &&
@@ -154,8 +175,8 @@ class BackupCodec(private val iterations: Int = 600_000) {
     private companion object {
         val MAGIC = "AFBK".encodeToByteArray()
         // 2: capturas. 3: contas a pagar e parcelas. 4: importações. 5: boletos e recorrências.
-        // Os anteriores continuam sendo lidos.
-        const val VERSION: Byte = 5
+        // 6: orçamentos, metas e valores a receber. Os anteriores continuam sendo lidos.
+        const val VERSION: Byte = 6
         const val SALT_BYTES = 16
         const val IV_BYTES = 12
         const val KEY_BITS = 256

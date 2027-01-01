@@ -51,6 +51,7 @@ fun FreeBalanceSection(ledger: Ledger, today: LocalDate, navigator: Navigator) {
     Subtraction("Faturas do cartão", free.invoices)
     Subtraction(if (free.estimated) "Contas a pagar (estimado)" else "Contas a pagar", free.commitments)
     Subtraction("Lançamentos agendados", free.scheduled)
+    Subtraction("Reservado para metas", free.reserved)
     if (free.receivables > Money(0)) {
         val label = if (free.receivablesEstimated) "Recebimentos previstos (estimado)" else "Recebimentos previstos"
         AmountLine(label, free.receivables)

@@ -4,6 +4,12 @@ import br.com.assistentefinanceiro.domain.expense
 import br.com.assistentefinanceiro.domain.ledger
 import br.com.assistentefinanceiro.domain.ledger.capture
 import br.com.assistentefinanceiro.domain.model.BillSlip
+import br.com.assistentefinanceiro.domain.model.Budget
+import br.com.assistentefinanceiro.domain.model.Goal
+import br.com.assistentefinanceiro.domain.model.GoalEntry
+import br.com.assistentefinanceiro.domain.model.Receivable
+import br.com.assistentefinanceiro.domain.model.ReceivableKind
+import br.com.assistentefinanceiro.domain.model.ReceivablePayment
 import br.com.assistentefinanceiro.domain.model.Commitment
 import br.com.assistentefinanceiro.domain.model.Subscription
 import br.com.assistentefinanceiro.domain.model.SubscriptionStatus
@@ -171,6 +177,36 @@ class BackupCodecTest {
             book.copy(slips = listOf(slip.copy(barcode = "1".repeat(43)))),
             book.copy(slips = listOf(slip.copy(amount = Money(0)))),
             book.copy(subscriptions = listOf(subscription, subscription)),
+        )) {
+            assertEquals(BackupProblem.INVALID_CONTENT, problem(codec.encrypt(BackupData(broken, emptyList()), password)))
+        }
+    }
+
+    @Test
+    fun `keeps planning data and refuses what the database would not take`() {
+        val budget = Budget(1, 1, YearMonth.of(2026, 12), Money(10_000))
+        val goal = Goal(1, "Viagem", Money(100_000), accountId = 1)
+        val saved = GoalEntry(1, 1, Money(5_000), today)
+        val debt = Receivable(1, ReceivableKind.SPLIT, "Ana", amount = Money(500), since = today, transactionId = 1)
+        val paid = ReceivablePayment(1, 1, Money(500), today, transactionId = 1)
+        val book = ledger(split).copy(
+            budgets = listOf(budget), goals = listOf(goal), goalEntries = listOf(saved),
+            receivables = listOf(debt), receivablePayments = listOf(paid),
+        )
+
+        assertEquals(book, codec.decrypt(codec.encrypt(BackupData(book, emptyList()), password), password).ledger)
+
+        for (broken in listOf(
+            book.copy(budgets = listOf(budget, budget.copy(id = 2))),
+            book.copy(budgets = listOf(budget.copy(categoryId = 99))),
+            book.copy(budgets = listOf(budget.copy(amount = Money(-1)))),
+            book.copy(goals = listOf(goal.copy(accountId = 99))),
+            book.copy(goals = emptyList()),
+            book.copy(goals = listOf(goal.copy(target = Money(0)))),
+            book.copy(receivables = emptyList()),
+            book.copy(receivables = listOf(debt.copy(transactionId = 99))),
+            book.copy(receivablePayments = listOf(paid, paid.copy(id = 2))),
+            book.copy(receivablePayments = listOf(paid.copy(amount = Money(0)))),
         )) {
             assertEquals(BackupProblem.INVALID_CONTENT, problem(codec.encrypt(BackupData(broken, emptyList()), password)))
         }

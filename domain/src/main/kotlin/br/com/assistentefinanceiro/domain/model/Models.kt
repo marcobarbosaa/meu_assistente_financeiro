@@ -187,6 +187,71 @@ enum class SubscriptionStatus { ACTIVE, IGNORED, CANCELLED }
 @Serializable
 data class Subscription(val key: String, val name: String, val status: SubscriptionStatus)
 
+/**
+ * Orçamento de um mês; `categoryId` nulo é o geral. Repetido, vale do mês em diante até outro; com
+ * valor zero, encerra a repetição.
+ */
+@Serializable
+data class Budget(
+    val id: Long = 0,
+    val categoryId: Long?,
+    @Serializable(YearMonthSerializer::class) val month: YearMonth,
+    val amount: Money,
+    val recurring: Boolean = true,
+)
+
+@Serializable
+data class Goal(
+    val id: Long = 0,
+    val name: String,
+    val target: Money,
+    @Serializable(LocalDateSerializer::class) val deadline: LocalDate? = null,
+    val monthly: Money? = null,
+    /** Onde o dinheiro fica; sem conta, conta como dentro do saldo livre. */
+    val accountId: Long? = null,
+)
+
+/** Aporte numa meta; negativo é retirada. */
+@Serializable
+data class GoalEntry(
+    val id: Long = 0,
+    val goalId: Long,
+    val amount: Money,
+    @Serializable(LocalDateSerializer::class) val date: LocalDate,
+)
+
+enum class ReceivableKind(val label: String) {
+    LOAN("Empréstimo"),
+    REIMBURSEMENT("Reembolso"),
+    SPLIT("Compra dividida"),
+    EXPECTED("Pagamento esperado"),
+    OTHER("Outro"),
+}
+
+/** Dinheiro que alguém deve. */
+@Serializable
+data class Receivable(
+    val id: Long = 0,
+    val kind: ReceivableKind,
+    val person: String,
+    val description: String = "",
+    val amount: Money,
+    @Serializable(LocalDateSerializer::class) val since: LocalDate,
+    @Serializable(LocalDateSerializer::class) val due: LocalDate? = null,
+    /** A compra que foi dividida. */
+    val transactionId: Long? = null,
+    val writtenOff: Boolean = false,
+)
+
+@Serializable
+data class ReceivablePayment(
+    val id: Long = 0,
+    val receivableId: Long,
+    val amount: Money,
+    @Serializable(LocalDateSerializer::class) val date: LocalDate,
+    val transactionId: Long? = null,
+)
+
 /** Um arquivo importado. */
 @Serializable
 data class ImportBatch(
@@ -227,4 +292,9 @@ data class Ledger(
     val importItems: List<ImportItem> = emptyList(),
     val slips: List<BillSlip> = emptyList(),
     val subscriptions: List<Subscription> = emptyList(),
+    val budgets: List<Budget> = emptyList(),
+    val goals: List<Goal> = emptyList(),
+    val goalEntries: List<GoalEntry> = emptyList(),
+    val receivables: List<Receivable> = emptyList(),
+    val receivablePayments: List<ReceivablePayment> = emptyList(),
 )

@@ -33,7 +33,7 @@ documentos atualizados. A seguinte só começa depois disso.
   - [x] Linha digitável e código de barras (digitados ou colados), dígitos
     verificadores, pagamento assistido, calendário, recorrências, alertas.
   - [ ] Câmera, imagem e PDF: dependem de aprovar bibliotecas novas.
-- [ ] **6. Planejamento**: orçamentos, metas, valores a receber.
+- [x] **6. Planejamento**: orçamentos, metas, valores a receber.
 - [ ] **7. Captura complementar**: OCR, compartilhamento, comprovantes de
   e-mail, widget.
 - [ ] **8. Inteligência**: análises locais, projeções, simuladores de compra e

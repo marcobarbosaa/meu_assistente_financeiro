@@ -14,12 +14,17 @@ import br.com.assistentefinanceiro.domain.ledger.outstandingOf
 import br.com.assistentefinanceiro.domain.ledger.search
 import br.com.assistentefinanceiro.domain.model.Institution
 import br.com.assistentefinanceiro.domain.model.Ledger
+import br.com.assistentefinanceiro.domain.planning.BudgetStatus
+import br.com.assistentefinanceiro.domain.planning.budgetName
+import br.com.assistentefinanceiro.domain.planning.budgetUsage
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
 val PtBr: Locale = Locale.forLanguageTag("pt-BR")
+
+private const val GOALS_SHOWN = 3
 
 @Composable
 fun HomeScreen(ledger: Ledger, navigator: Navigator) {
@@ -47,6 +52,18 @@ fun HomeScreen(ledger: Ledger, navigator: Navigator) {
         }
 
         FreeBalanceSection(ledger, today, navigator)
+
+        val budgets = ledger.budgetUsage(YearMonth.from(today), today).filter { it.status != BudgetStatus.WITHIN }
+        if (budgets.isNotEmpty()) {
+            Section("Orçamentos no limite")
+            budgets.forEach { BudgetRow(it, ledger.budgetName(it.categoryId)) { navigator.open("budgets/0") } }
+        }
+        if (ledger.goals.isNotEmpty()) {
+            Section("Metas")
+            ledger.goals.take(GOALS_SHOWN).forEach { goal ->
+                GoalRow(goal, ledger, today) { navigator.open("goal/${goal.id}") }
+            }
+        }
 
         val summary = ledger.monthSummary(YearMonth.from(today))
         Section("No mês")

@@ -105,10 +105,13 @@ class ManualFlowTest {
     @Test
     fun submittingTwiceSavesOnce() {
         waitFor("Ajustes")
+        lateinit var viewModel: MainViewModel
         compose.activityRule.scenario.onActivity {
-            val viewModel = ViewModelProvider(it)[MainViewModel::class.java]
+            viewModel = ViewModelProvider(it)[MainViewModel::class.java]
             repeat(2) { viewModel.submit { save(Category(name = "Envio duplo")) } }
         }
+        // Ao gravar, o formulário pede para fechar; navegar antes disso desfaria o toque.
+        compose.waitUntil(30_000) { !viewModel.busy && !viewModel.closeForm }
         click("Ajustes")
         click("Categorias")
         waitFor("Envio duplo")

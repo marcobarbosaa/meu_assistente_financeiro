@@ -34,6 +34,7 @@ data class CalendarEntry(
     val commitmentId: Long? = null,
     val month: YearMonth? = null,
     val cardId: Long? = null,
+    val receivableId: Long? = null,
 )
 
 private fun months(from: LocalDate, to: LocalDate) =
@@ -47,7 +48,10 @@ fun Ledger.calendar(from: LocalDate, to: LocalDate, today: LocalDate, payday: In
     fun inRange(date: LocalDate) = date in from..to
 
     // O lançamento que paga uma conta já aparece nela; com data futura, ela ainda não está paga.
-    val linked = settlements.mapNotNull { it.transactionId }.toSet()
+    // Dívida sem prazo não está no calendário: o dinheiro agendado aparece como lançamento.
+    val dated = receivables.filter { it.due != null && !it.writtenOff }.map { it.id }.toSet()
+    val linked = settlements.mapNotNull { it.transactionId }.toSet() +
+        receivablePayments.filter { it.receivableId in dated }.mapNotNull { it.transactionId }
     val upcoming = transactions.filter { it.date > today }.map { it.id }.toSet()
     fun paid(occurrence: Occurrence) = settlements.any {
         it.commitmentId == occurrence.commitment.id && it.month == occurrence.month &&
@@ -116,7 +120,18 @@ fun Ledger.calendar(from: LocalDate, to: LocalDate, today: LocalDate, payday: In
                 .toList()
         }
 
-    return (accountsDue + invoices + paydays + scheduled + charges)
+    val debts = receivables.filter { !it.writtenOff && it.due != null && inRange(it.due) }.map {
+        // Pagamento com data futura ainda não entrou.
+        val ahead = receivablePayments.filter { p -> p.receivableId == it.id && p.transactionId in upcoming }
+        val left = outstanding(it) + Money(ahead.sumOf { p -> valueOf(p).cents })
+        val done = left == Money(0)
+        CalendarEntry(
+            it.due!!, CalendarKind.RECEIVABLE, it.person, if (done) it.amount else left,
+            done = done, incoming = true, receivableId = it.id,
+        )
+    }
+
+    return (accountsDue + invoices + paydays + scheduled + charges + debts)
         .sortedWith(compareBy<CalendarEntry> { it.date }.thenBy { it.kind.ordinal })
 }
 
@@ -169,5 +184,10 @@ fun Ledger.reminders(today: LocalDate, daysBefore: Int): List<Reminder> {
             )
         }
     }
-    return (bills + invoices).sortedBy { it.date }
+    val month = YearMonth.from(today)
+    val spending = budgetUsage(month, today).filter { it.status != BudgetStatus.WITHIN }.map {
+        val name = if (it.categoryId == null) "Orçamento geral" else "Orçamento de ${budgetName(it.categoryId)}"
+        Reminder("budget:${it.categoryId ?: 0}:$month", today, name, it.status.label.replaceFirstChar(Char::uppercase))
+    }
+    return (bills + invoices + spending).sortedBy { it.date }
 }

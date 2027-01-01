@@ -33,6 +33,7 @@ import br.com.assistentefinanceiro.domain.ledger.validate
 import br.com.assistentefinanceiro.domain.model.HistoryEntry
 import br.com.assistentefinanceiro.domain.model.Institution
 import br.com.assistentefinanceiro.domain.model.Origin
+import br.com.assistentefinanceiro.domain.model.Receivable
 import br.com.assistentefinanceiro.domain.model.Ledger
 import br.com.assistentefinanceiro.domain.model.Split
 import br.com.assistentefinanceiro.domain.model.Transaction
@@ -74,6 +75,8 @@ fun TransactionFormScreen(
     suggestion: Transaction? = null,
     /** Vencimento que este lançamento paga. */
     settles: Occurrence? = null,
+    /** Dívida de alguém que este lançamento abate. */
+    receives: Receivable? = null,
 ) {
     val original = remember(id) { ledger.transactions.firstOrNull { it.id == id } }
     // A sugestão vale mais que o gravado: é como um lançamento vira transferência.
@@ -279,6 +282,7 @@ fun TransactionFormScreen(
                             when {
                                 settles != null -> pay(settles.commitment.id, settles.month, draft)
                                 captureIds.isNotEmpty() -> confirmCapture(captureIds, draft)
+                                receives != null -> receive(receives.id, draft)
                                 else -> save(draft)
                             }
                         }
@@ -289,6 +293,13 @@ fun TransactionFormScreen(
         }
 
         if (original != null) {
+            if (original.type == TransactionType.EXPENSE && captureIds.isEmpty()) {
+                SecondaryButton(
+                    "Alguém me deve parte disto",
+                    { navigator.open("oweme/${original.id}") },
+                    Modifier.padding(top = 12.dp),
+                )
+            }
             Muted("Origem: ${original.origin.label}")
             if (history.isNotEmpty()) {
                 Section("Alterações")
@@ -316,6 +327,9 @@ fun TransactionFormScreen(
             text = "Ele sai dos saldos e o histórico dele é apagado." +
                 " A conta ligada a ele volta a ficar em aberto.".takeIf {
                     ledger.settlements.any { it.transactionId == id }
+                }.orEmpty() +
+                " O que ele abatia de um valor a receber volta a ficar em aberto.".takeIf {
+                    ledger.receivablePayments.any { it.transactionId == id }
                 }.orEmpty(),
             confirm = "Excluir",
             onConfirm = {

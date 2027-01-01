@@ -50,7 +50,9 @@ Princípio: **evidência separada de movimentação**.
 - `bill_slip` (boleto): o boleto de um mês de um `commitment`; um boleto avulso cria a
   própria conta. `subscription` guarda só a resposta sobre uma cobrança que se
   repete; as cobranças saem dos lançamentos.
-- `budget`, `goal`, `goal_contribution`, `receivable`, `investment`.
+- `budget` (teto por mês, geral ou por categoria), `goal` e `goal_entry` (aporte ou
+  retirada), `receivable` e `receivable_payment` (um lançamento paga uma dívida ou uma
+  conta, nunca as duas). `investment` fica para depois.
 - `category`, `category_rule`, `import_batch`.
 
 Desfazer uma importação remove as evidências do lote; a movimentação só é
@@ -155,7 +157,8 @@ aprovação de bibliotecas novas (CameraX, ML Kit, PdfBox).
 - Boleto aberto no banco não é pago. Exige evidência.
 - Saldo livre = saldo das contas marcadas para contar − faturas − contas a
   pagar até o fim do período (inclusive atrasadas) − lançamentos agendados
-  (+ recebimentos previstos, se ativado). Reservas de metas entram na fase 6.
+  − guardado em metas
+  (+ recebimentos previstos, se ativado).
   Aprovado em 30/12/2026:
   - descontam a fatura aberta e as fechadas, mesmo vencendo depois do período;
     parcelas em faturas adiante só se vencerem nele, e o resto é informado;
@@ -173,6 +176,22 @@ aprovação de bibliotecas novas (CameraX, ML Kit, PdfBox).
   (nunca negativo); o gasto de hoje consome a cota de hoje.
 - Todo valor carrega um estado: confirmado, estimado, incompleto ou
   desatualizado. Total que inclui estimativa é estimativa.
+
+### Planejamento
+**Decisões minhas, podem mudar:**
+
+- Orçamento avisa a partir de 80%. A projeção do fim do mês aparece do dia 7 em
+  diante, como estimativa; parcelas, contas, estornos e devoluções não entram no ritmo.
+- Orçamento repetido vale até outro o substituir; valor zero encerra.
+- Meta não cria lançamento. O guardado sai do saldo livre, salvo quando fica numa
+  conta que já não entra nele.
+- Empréstimo, reembolso e divisão voltam como estorno, não como receita; uma receita
+  ligada a eles vira estorno.
+- No previsto, para de somar o que parece já ter entrado: lançamento do valor exato,
+  estorno ou entrada que cite quem deve.
+- No orçamento, devolução de dívida de mês anterior não abate o mês atual; a de compra
+  dividida abate cada categoria na proporção.
+- Previsão de meta sem contribuição informada exige aportes em dois meses diferentes.
 
 ## 7. Segurança e privacidade
 

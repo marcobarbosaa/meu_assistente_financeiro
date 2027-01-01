@@ -42,7 +42,7 @@ fun AlertsScreen(navigator: Navigator) {
     Screen(title = "Alertas", onBack = navigator.back) {
         SwitchRow(
             title = "Avisar vencimentos",
-            subtitle = "Contas, boletos, fechamento e vencimento de faturas. Sem valores no aviso.",
+            subtitle = "Contas, boletos, faturas e orçamentos no limite. Sem valores no aviso.",
             checked = enabled,
         ) {
             enabled = it

@@ -50,12 +50,14 @@ data class FreeBalance(
     val commitments: Money,
     val scheduled: Money,
     val receivables: Money,
+    /** Guardado para metas em contas que entram no saldo. */
+    val reserved: Money,
     /** Parcelas em faturas depois do período: informadas, não subtraídas. */
     val laterInstallments: Money,
     val estimated: Boolean,
     val receivablesEstimated: Boolean,
 ) {
-    val free: Money get() = balance - invoices - commitments - scheduled + receivables
+    val free: Money get() = balance - invoices - commitments - scheduled - reserved + receivables
 }
 
 private fun Iterable<Money>.total() = fold(Money(0), Money::plus)
@@ -97,8 +99,16 @@ fun Ledger.freeBalance(today: LocalDate, options: PlanningOptions): FreeBalance 
         emptyList()
     }
 
+    val owed = if (options.includeReceivables) {
+        // O que já entrou, mas ainda não foi ligado à dívida, não é somado de novo.
+        receivables.filter { it.due != null && it.due >= today && it.due <= end }
+            .map { outstanding(it) - apparentlyReceived(it) }.total()
+    } else {
+        Money(0)
+    }
+
     val incoming = future.filter {
-        it.type == TransactionType.INCOME && it.accountId in free ||
+        (it.type == TransactionType.INCOME || it.type == TransactionType.REFUND) && it.accountId in free ||
             it.type == TransactionType.TRANSFER && it.toAccountId in free && it.accountId !in free
     }.map { it.amount }.total()
 
@@ -108,8 +118,9 @@ fun Ledger.freeBalance(today: LocalDate, options: PlanningOptions): FreeBalance 
         invoices = due.map { it.first.remaining }.total(),
         commitments = payable.map { it.amount }.total(),
         scheduled = scheduled + beyondInvoices,
+        reserved = reservedForGoals(today),
         receivables = if (options.includeReceivables) {
-            incoming + expected.map { it.amount }.total()
+            incoming + owed + expected.map { it.amount }.total()
         } else {
             Money(0)
         },
@@ -126,7 +137,7 @@ data class DailyLimit(val days: Int, val perDay: Money, val spentToday: Money) {
 /** Gasto de hoje que saiu do saldo livre e não era uma conta já prevista. */
 private fun Ledger.spentToday(today: LocalDate): Money {
     val free = freeAccounts()
-    val planned = settlements.mapNotNull { it.transactionId }.toSet()
+    val planned = usedTransactions()
     val spent = transactions.filter { it.date == today && it.id !in planned }.sumOf { item ->
         // No cartão, só a parcela que entra na fatura aberta pesa hoje.
         val weight = when {

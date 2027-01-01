@@ -12,6 +12,7 @@ import br.com.assistentefinanceiro.domain.ledger.transferPartner
 import br.com.assistentefinanceiro.domain.model.Ledger
 import br.com.assistentefinanceiro.domain.ledger.paymentDraft
 import br.com.assistentefinanceiro.domain.planning.pendingOccurrence
+import br.com.assistentefinanceiro.domain.planning.receivableDraft
 import br.com.assistentefinanceiro.domain.planning.settlementDraft
 import br.com.assistentefinanceiro.security.SecuritySettings
 import java.time.LocalDate
@@ -42,6 +43,23 @@ fun Route(
         "calendar" -> CalendarScreen(ledger, navigator)
         "recurrences" -> RecurrencesScreen(ledger, viewModel, navigator)
         "alerts" -> AlertsScreen(navigator)
+        "budgets" -> BudgetsScreen(ledger, navigator)
+        "budget" -> BudgetFormScreen(id, ledger, viewModel, navigator)
+        "goals" -> GoalsScreen(ledger, navigator)
+        "goal" -> GoalScreen(id, ledger, viewModel, navigator)
+        "editgoal" -> GoalFormScreen(id, ledger, viewModel, navigator)
+        "receivables" -> ReceivablesScreen(ledger, navigator)
+        "receivable" -> ReceivableScreen(id, ledger, viewModel, navigator)
+        "editreceivable" -> ReceivableFormScreen(id, ledger, viewModel, navigator)
+        "oweme" -> ReceivableFormScreen(0, ledger, viewModel, navigator, fromTransaction = id)
+        "receive" -> {
+            // Fixado na abertura: depois de gravar, não falta mais nada.
+            val receivable = remember(route) { ledger.receivables.firstOrNull { it.id == id } }
+            receivable?.let {
+                val draft = remember(route) { ledger.receivableDraft(it, LocalDate.now()) }
+                TransactionFormScreen(0, ledger, viewModel, navigator, suggestion = draft, receives = it)
+            }
+        }
         "paytx" -> {
             // Fixado na abertura: depois de gravar, o vencimento deixa de estar pendente.
             val occurrence = remember(route) {

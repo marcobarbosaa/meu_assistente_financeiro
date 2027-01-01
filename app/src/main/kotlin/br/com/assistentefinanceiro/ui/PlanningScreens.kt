@@ -69,6 +69,9 @@ fun PlanningScreen(ledger: Ledger, navigator: Navigator) {
         ListRow("Calendário", "Vencimentos, faturas e recebimentos por data", onClick = { navigator.open("calendar/0") })
         ListRow("Recorrências", "Assinaturas e cobranças que se repetem", onClick = { navigator.open("recurrences/0") })
         ListRow("Alertas", "Aviso antes de vencer", onClick = { navigator.open("alerts/0") })
+        ListRow("Orçamentos", "Teto do mês, geral ou por categoria", onClick = { navigator.open("budgets/0") })
+        ListRow("Metas", "Quanto já guardou e quando completa", onClick = { navigator.open("goals/0") })
+        ListRow("Valores a receber", "Empréstimos, reembolsos e divisões", onClick = { navigator.open("receivables/0") })
 
         Section("Próximos vencimentos")
         val upcoming = ledger.pendingOccurrences(today.plusDays(DAYS_AHEAD))

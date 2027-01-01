@@ -8,6 +8,7 @@ import br.com.assistentefinanceiro.domain.ledger.invoiceMonthOf
 import br.com.assistentefinanceiro.domain.ledger.lastClosedAt
 import br.com.assistentefinanceiro.domain.ledger.suggestedInvoice
 import br.com.assistentefinanceiro.domain.ledger.validate
+import br.com.assistentefinanceiro.domain.planning.usedTransactions
 import br.com.assistentefinanceiro.domain.model.Card
 import br.com.assistentefinanceiro.domain.model.Ledger
 import br.com.assistentefinanceiro.domain.model.Origin
@@ -262,7 +263,7 @@ private fun Ledger.transferFor(draft: Transaction, taken: Set<Long>): Transactio
         else -> return null
     }
     val own = draft.accountId ?: return null
-    val settled = settlements.mapNotNull { it.transactionId }.toSet()
+    val settled = usedTransactions()
     val other = transactions.filter {
         it.type == wanted && it.accountId != null && it.accountId != own && it.amount == draft.amount &&
             it.id !in taken && it.id !in settled && days(it.date, draft.date) <= TRANSFER_DAYS
